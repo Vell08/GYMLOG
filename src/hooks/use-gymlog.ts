@@ -1,0 +1,28 @@
+import { useEffect, useState, useCallback } from "react";
+import { db, type Session, type JournalEntry } from "@/lib/db";
+
+function useStore<T>(load: () => Promise<T>, initial: T) {
+  const [data, setData] = useState<T>(initial);
+  const [ready, setReady] = useState(false);
+  const refresh = useCallback(() => {
+    load().then((d) => {
+      setData(d);
+      setReady(true);
+    });
+  }, [load]);
+  useEffect(() => {
+    refresh();
+    window.addEventListener("gymlog:change", refresh);
+    return () => window.removeEventListener("gymlog:change", refresh);
+  }, [refresh]);
+  return { data, ready };
+}
+
+const loadSessions = () => db.allSessions().then((s) => s.sort((a, b) => b.startedAt - a.startedAt));
+const loadJournal = () =>
+  db.allJournal().then((j) => j.sort((a, b) => (b.date === a.date ? b.createdAt - a.createdAt : b.date.localeCompare(a.date))));
+const loadRest = () => db.getKV<number>("restSeconds").then((v) => v ?? 90);
+
+export const useSessions = () => useStore<Session[]>(loadSessions, []);
+export const useJournal = () => useStore<JournalEntry[]>(loadJournal, []);
+export const useRestSeconds = () => useStore<number>(loadRest, 90);
