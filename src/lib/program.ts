@@ -73,5 +73,5 @@ export function nextWorkout(date: Date): { day: WorkoutDay; inDays: number } {
     const d = PROGRAM.find((p) => p.weekday === (wd + i) % 7);
     if (d) return { day: d, inDays: i };
   }
-  return { day: PROGRAM[0], inDays: 7 };
+  return { day: PROGRAM[0]!, inDays: 7 };
 }

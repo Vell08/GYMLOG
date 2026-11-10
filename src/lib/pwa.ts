@@ -1,6 +1,6 @@
 // Single service-worker registrar. Never registers in dev, iframes, or Lovable previews.
 function isRefusedHost(host: string) {
-  const first = host.split(".")[0];
+  const first = host.split(".")[0] ?? "";
   const lovableDomain = /\.(lovable\.app|gpt-eng\.com|gptengineer\.run)$/.test(host);
   if (lovableDomain && /^(?:id-preview|preview)(?:-[a-z0-9]+)?--.+$/.test(first)) return true;
   if (lovableDomain && /^project--.+-dev$/.test(first)) return true;

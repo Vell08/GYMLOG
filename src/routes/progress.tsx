@@ -46,7 +46,7 @@ function ProgressPage() {
   }, [done]);
   const names = [...perExercise.keys()].sort();
   const [sel, setSel] = useState<string>("");
-  const current = sel || names[0];
+  const current = sel || names[0] || "";
 
   if (!ready) return null;
   if (done.length === 0)
