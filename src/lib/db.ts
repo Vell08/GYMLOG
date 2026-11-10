@@ -1,4 +1,5 @@
 import type { DayKey } from "./program";
+import { validateBodyBackup, type BodyRecord, type BodyGoals } from "./body";
 
 export interface SetLog {
   weight: number | null;
@@ -33,8 +34,8 @@ export interface JournalEntry {
 }
 
 const DB_NAME = "gymlog";
-const VERSION = 1;
-type StoreName = "sessions" | "journal" | "kv";
+const VERSION = 2;
+type StoreName = "sessions" | "journal" | "kv" | "body";
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 function open(): Promise<IDBDatabase> {
@@ -46,6 +47,7 @@ function open(): Promise<IDBDatabase> {
         if (!db.objectStoreNames.contains("sessions")) db.createObjectStore("sessions", { keyPath: "id" });
         if (!db.objectStoreNames.contains("journal")) db.createObjectStore("journal", { keyPath: "id" });
         if (!db.objectStoreNames.contains("kv")) db.createObjectStore("kv");
+        if (!db.objectStoreNames.contains("body")) db.createObjectStore("body", { keyPath: "id" });
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
@@ -89,27 +91,56 @@ export const db = {
     await tx("journal", "readwrite", (s) => s.delete(id));
     emit();
   },
+  allBody: () => tx<BodyRecord[]>("body", "readonly", (s) => s.getAll()),
+  putBody: async (v: BodyRecord) => {
+    await tx("body", "readwrite", (s) => s.put(v));
+    emit();
+  },
+  deleteBody: async (id: string) => {
+    await tx("body", "readwrite", (s) => s.delete(id));
+    emit();
+  },
   getKV: <T>(key: string) => tx<T | undefined>("kv", "readonly", (s) => s.get(key) as IDBRequest<T | undefined>),
   setKV: async (key: string, v: unknown) => {
     await tx("kv", "readwrite", (s) => s.put(v, key));
     emit();
   },
   async exportAll() {
-    const [sessions, journal, restSeconds] = await Promise.all([
+    const [sessions, journal, restSeconds, body, heightCm, bodyGoals] = await Promise.all([
       this.allSessions(),
       this.allJournal(),
       this.getKV<number>("restSeconds"),
+      this.allBody(),
+      this.getKV<number>("heightCm"),
+      this.getKV<BodyGoals>("bodyGoals"),
     ]);
-    return { app: "GYMLOG", version: 1, exportedAt: new Date().toISOString(), sessions, journal, settings: { restSeconds } };
+    return { app: "GYMLOG", version: 2, exportedAt: new Date().toISOString(), sessions, journal, body, settings: { restSeconds, heightCm, bodyGoals } };
   },
   async importAll(data: unknown) {
-    const d = data as { app?: string; sessions?: Session[]; journal?: JournalEntry[]; settings?: { restSeconds?: number } };
+    const d = data as {
+      app?: string;
+      sessions?: Session[];
+      journal?: JournalEntry[];
+      body?: unknown;
+      settings?: { restSeconds?: number; heightCm?: number; bodyGoals?: BodyGoals };
+    };
     if (!d || d.app !== "GYMLOG" || !Array.isArray(d.sessions) || !Array.isArray(d.journal)) {
       throw new Error("Not a valid GYMLOG backup file");
     }
+    if (!d.sessions.every((x) => x && typeof x.id === "string" && Array.isArray(x.exercises))) throw new Error("Backup has invalid workout records");
+    // Old (v1) backups have no body section: keep existing body data untouched in that case.
+    const body = d.body === undefined ? null : validateBodyBackup(d.body);
     const conn = await open();
     await new Promise<void>((resolve, reject) => {
-      const t = conn.transaction(["sessions", "journal", "kv"], "readwrite");
+      const t = conn.transaction(["sessions", "journal", "kv", "body"], "readwrite");
+      if (body) {
+        const bs = t.objectStore("body");
+        bs.clear();
+        body.forEach((x) => bs.put(x));
+      }
+      const kv = t.objectStore("kv");
+      if (typeof d.settings?.heightCm === "number") kv.put(d.settings.heightCm, "heightCm");
+      if (d.settings?.bodyGoals && typeof d.settings.bodyGoals === "object") kv.put(d.settings.bodyGoals, "bodyGoals");
       const ss = t.objectStore("sessions");
       const js = t.objectStore("journal");
       ss.clear();

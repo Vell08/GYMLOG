@@ -26,3 +26,11 @@ const loadRest = () => db.getKV<number>("restSeconds").then((v) => v ?? 90);
 export const useSessions = () => useStore<Session[]>(loadSessions, []);
 export const useJournal = () => useStore<JournalEntry[]>(loadJournal, []);
 export const useRestSeconds = () => useStore<number>(loadRest, 90);
+
+import type { BodyGoals, BodyRecord } from "@/lib/body";
+const loadBody = () => db.allBody();
+const loadHeight = () => db.getKV<number>("heightCm").then((v) => v ?? null);
+const loadGoals = () => db.getKV<BodyGoals>("bodyGoals").then((v) => v ?? {});
+export const useBody = () => useStore<BodyRecord[]>(loadBody, []);
+export const useHeight = () => useStore<number | null>(loadHeight, null);
+export const useGoals = () => useStore<BodyGoals>(loadGoals, {});
