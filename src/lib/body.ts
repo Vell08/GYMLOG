@@ -103,9 +103,9 @@ export function validateBodyBackup(data: unknown): BodyRecord[] {
   return data.map((r, i) => {
     if (!r || typeof r !== "object") throw new Error(`Body record ${i + 1} is invalid`);
     const o = r as Record<string, unknown>;
-    if (typeof o.id !== "string" || typeof o.date !== "string" || !DATE_RE.test(o.date))
+    if (typeof o["id"] !== "string" || typeof o["date"] !== "string" || !DATE_RE.test(o["date"]))
       throw new Error(`Body record ${i + 1} has an invalid id or date`);
-    const out: BodyRecord = { id: o.id, date: o.date, createdAt: typeof o.createdAt === "number" ? o.createdAt : 0 };
+    const out: BodyRecord = { id: o["id"], date: o["date"], createdAt: typeof o["createdAt"] === "number" ? o["createdAt"] : 0 };
     for (const k of NUMERIC_KEYS) {
       if (o[k] === undefined || o[k] === null) continue;
       if (typeof o[k] !== "number" || !Number.isFinite(o[k]) || (o[k] as number) < 0)

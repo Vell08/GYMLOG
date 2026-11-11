@@ -5,17 +5,27 @@ import { PageHeader, Panel } from "@/components/BottomNav";
 import { Button } from "@/components/ui/button";
 import { useJournal } from "@/hooks/use-gymlog";
 import { db, uid } from "@/lib/db";
+import { BodyTracker } from "@/components/body/BodyTracker";
+
+function BodyPage() {
+  return (
+    <div>
+      <PageHeader eyebrow="Body" title="Body & Health" />
+      <BodyTracker journal={<JournalPage />} />
+    </div>
+  );
+}
 
 export const Route = createFileRoute("/journal")({
   head: () => ({
     meta: [
-      { title: "GYMLOG — Body Journal" },
+      { title: "GYMLOG — Body & Health" },
       { name: "description", content: "Track pain, stiffness, fatigue and notes." },
-      { property: "og:title", content: "GYMLOG — Body Journal" },
+      { property: "og:title", content: "GYMLOG — Body & Health" },
       { property: "og:description", content: "Track pain, stiffness, fatigue and notes." },
     ],
   }),
-  component: JournalPage,
+  component: BodyPage,
 });
 
 const LEVELS = ["None", "Mild", "Moderate", "Severe"];
@@ -54,7 +64,6 @@ function JournalPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader eyebrow="Body" title="Body Journal" />
       <Panel>
         <form onSubmit={save} className="space-y-4">
           <label className="block"><span className="eyebrow">Date</span>
