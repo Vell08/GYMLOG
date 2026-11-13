@@ -1,5 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { ArrowLeft, Plus, Trash2, X } from "lucide-react";
 import { ActiveWorkout, ExerciseIcon } from "@/components/ActiveWorkout";
 import { ExercisePicker } from "@/components/ExercisePicker";
@@ -32,6 +33,14 @@ function DayDetailPage() {
   const gifFor = useExerciseGif();
   const navigate = useNavigate();
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [flashIndex, setFlashIndex] = useState<number | null>(null);
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (flashTimer.current) clearTimeout(flashTimer.current);
+    },
+    [],
+  );
 
   if (!ready) return null;
   const active = sessions.find((s) => !s.finishedAt);
@@ -95,7 +104,12 @@ function DayDetailPage() {
         ) : (
           <ul className="mt-3 divide-y">
             {day.exercises.map((e, i) => (
-              <li key={i} className="flex items-center gap-3 py-3">
+              <li
+                key={i}
+                className={`flex items-center gap-3 rounded-lg py-3 transition-colors ${
+                  i === flashIndex ? "bg-[#a3e635]/10 ring-1 ring-[#a3e635]/60" : ""
+                }`}
+              >
                 <ExerciseIcon src={gifFor(e.name, e.exerciseId)} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{e.name}</span>
@@ -160,10 +174,18 @@ function DayDetailPage() {
         open={pickerOpen}
         onOpenChange={setPickerOpen}
         onSelect={(e) => {
+          const index = day.exercises.length;
           patchDay((d) => ({
             ...d,
             exercises: [...d.exercises, { name: e.name, exerciseId: e.id, sets: 3, reps: "—" }],
           }));
+          setPickerOpen(false);
+          toast.success(`${e.name} added to ${day.title}`, {
+            style: { borderColor: "#a3e635" },
+          });
+          setFlashIndex(index);
+          if (flashTimer.current) clearTimeout(flashTimer.current);
+          flashTimer.current = setTimeout(() => setFlashIndex(null), 1600);
         }}
       />
     </div>
