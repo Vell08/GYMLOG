@@ -96,7 +96,9 @@ export function RestTimer({
       if ("vibrate" in navigator) navigator.vibrate?.([200, 100, 200]);
       try {
         if (typeof Notification !== "undefined" && Notification.permission === "granted") {
-          new Notification("Rest over", { body: "Time to get back to your workout." });
+          new Notification("Waktu Istirahat Habis!", {
+            body: "Ayo lanjutkan set berikutnya.",
+          });
         }
       } catch {
         /* notification failed */

@@ -1,19 +1,34 @@
 import { useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Check, Dumbbell, Plus, Repeat } from "lucide-react";
+import { Check, Dumbbell, Plus, Repeat, Trash2, X } from "lucide-react";
 import { PageHeader, Panel } from "@/components/BottomNav";
+import { ExercisePicker } from "@/components/ExercisePicker";
 import { RestTimer } from "@/components/RestTimer";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { db, type Session, type SetLog } from "@/lib/db";
+import { db, type ExerciseLog, type Session, type SetLog } from "@/lib/db";
 import { useExerciseGif } from "@/lib/exercises";
+import { useRestSeconds } from "@/hooks/use-gymlog";
 import { emptySet, updateSessionSet } from "@/lib/workout";
 
 export function ActiveWorkout({ session, history }: { session: Session; history: Session[] }) {
   const navigate = useNavigate();
   const gifFor = useExerciseGif();
+  const { data: restSeconds } = useRestSeconds();
   const [current, setCurrent] = useState(session);
   const latest = useRef(session);
   const [saveError, setSaveError] = useState("");
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [finishOpen, setFinishOpen] = useState(false);
   const timer = current.restTimer;
   const persist = (next: Session) => {
     latest.current = next;
@@ -41,7 +56,7 @@ export function ActiveWorkout({ session, history }: { session: Session; history:
   }, [history]);
 
   const updateSet = (ei: number, si: number, patch: Partial<SetLog>) => {
-    void persist(updateSessionSet(latest.current, ei, si, patch));
+    void persist(updateSessionSet(latest.current, ei, si, patch, Date.now(), restSeconds));
   };
   const addSet = (ei: number) => {
     const next = latest.current;
@@ -51,6 +66,35 @@ export function ActiveWorkout({ session, history }: { session: Session; history:
         i === ei ? { ...e, sets: [...e.sets, emptySet()] } : e,
       ),
     });
+  };
+  const removeSet = (ei: number, si: number) => {
+    if (!confirm("Remove this set?")) return;
+    const next = latest.current;
+    void persist({
+      ...next,
+      exercises: next.exercises.map((e, i) =>
+        i === ei ? { ...e, sets: e.sets.filter((_, j) => j !== si) } : e,
+      ),
+    });
+  };
+  const removeExercise = (ei: number) => {
+    const name = latest.current.exercises[ei]?.name ?? "this exercise";
+    if (!confirm(`Remove "${name}" from this workout?`)) return;
+    const next = latest.current;
+    void persist({
+      ...next,
+      exercises: next.exercises.filter((_, i) => i !== ei),
+    });
+  };
+  const addExercise = (exercise: { name: string; id: string }) => {
+    const next = latest.current;
+    const log: ExerciseLog = {
+      name: exercise.name,
+      planned: "3 × —",
+      exerciseId: exercise.id,
+      sets: Array.from({ length: 3 }, emptySet),
+    };
+    void persist({ ...next, exercises: [...next.exercises, log] });
   };
   const swap = (ei: number) => {
     const next = latest.current;
@@ -66,7 +110,6 @@ export function ActiveWorkout({ session, history }: { session: Session; history:
   const totalSets = current.exercises.reduce((a, e) => a + e.sets.length, 0);
 
   const finish = async () => {
-    if (doneSets === 0 && !confirm("No sets completed. Finish anyway?")) return;
     await db.putSession({ ...latest.current, finishedAt: Date.now(), restTimer: null });
     navigate({ to: "/history" });
   };
@@ -94,15 +137,25 @@ export function ActiveWorkout({ session, history }: { session: Session; history:
                   <p className="num text-xs text-muted-foreground">{ex.planned}</p>
                 </div>
               </div>
-              {ex.alt && (
+              <div className="flex shrink-0 items-center gap-1.5">
+                {ex.alt && (
+                  <Button
+                    variant="outline"
+                    onClick={() => swap(ei)}
+                    className="flex h-9 items-center gap-1 rounded-md border px-2 text-xs text-muted-foreground"
+                  >
+                    <Repeat className="h-3.5 w-3.5" /> {ex.alt.replace(" Machine", "")}
+                  </Button>
+                )}
                 <Button
-                  variant="outline"
-                  onClick={() => swap(ei)}
-                  className="flex h-9 items-center gap-1 rounded-md border px-2 text-xs text-muted-foreground"
+                  variant="ghost"
+                  aria-label={`Remove ${ex.name}`}
+                  onClick={() => removeExercise(ei)}
+                  className="grid h-9 w-9 place-items-center rounded-md text-muted-foreground hover:text-destructive"
                 >
-                  <Repeat className="h-3.5 w-3.5" /> {ex.alt.replace(" Machine", "")}
+                  <X className="h-4 w-4" />
                 </Button>
-              )}
+              </div>
             </div>
             <p className="num mt-2 text-xs text-muted-foreground">
               Last:{" "}
@@ -110,14 +163,21 @@ export function ActiveWorkout({ session, history }: { session: Session; history:
                 ? prev.map((s) => `${s.weight ?? "–"}×${s.reps ?? "–"}`).join("  ")
                 : "no previous data"}
             </p>
-            <div className="mt-3 grid grid-cols-[1rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.75fr)_3rem] items-center gap-2">
+            <div className="mt-3 grid grid-cols-[1rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.75fr)_3rem_2.25rem] items-center gap-2">
               <span />
               <span className="eyebrow text-center">kg</span>
               <span className="eyebrow text-center">reps</span>
               <span className="eyebrow text-center">rir</span>
               <span />
+              <span />
               {ex.sets.map((s, si) => (
-                <SetRow key={si} index={si} set={s} onChange={(p) => updateSet(ei, si, p)} />
+                <SetRow
+                  key={si}
+                  index={si}
+                  set={s}
+                  onChange={(p) => updateSet(ei, si, p)}
+                  onDelete={() => removeSet(ei, si)}
+                />
               ))}
             </div>
             <Button variant="outline" className="mt-3 h-12 w-full" onClick={() => addSet(ei)}>
@@ -126,6 +186,14 @@ export function ActiveWorkout({ session, history }: { session: Session; history:
           </Panel>
         );
       })}
+
+      <Button
+        variant="secondary"
+        className="h-12 w-full border-dashed"
+        onClick={() => setPickerOpen(true)}
+      >
+        <Plus /> Add Exercise
+      </Button>
 
       {saveError && (
         <p role="alert" className="text-destructive">
@@ -136,10 +204,35 @@ export function ActiveWorkout({ session, history }: { session: Session; history:
         <Button variant="secondary" size="lg" className="h-12" onClick={discard}>
           Discard
         </Button>
-        <Button size="lg" className="h-12 text-base" onClick={finish}>
+        <Button size="lg" className="h-12 text-base" onClick={() => setFinishOpen(true)}>
           Finish
         </Button>
       </div>
+
+      <ExercisePicker
+        open={pickerOpen}
+        onOpenChange={setPickerOpen}
+        onSelect={(e) => {
+          addExercise(e);
+          setPickerOpen(false);
+        }}
+      />
+
+      <AlertDialog open={finishOpen} onOpenChange={setFinishOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Finish workout?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to finish this session? Make sure all sets are logged.
+              {doneSets === 0 && " No sets have been completed yet."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void finish()}>Yes, Finish</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {timer && (
         <RestTimer
@@ -206,10 +299,12 @@ function SetRow({
   index,
   set,
   onChange,
+  onDelete,
 }: {
   index: number;
   set: SetLog;
   onChange: (p: Partial<SetLog>) => void;
+  onDelete: () => void;
 }) {
   return (
     <>
@@ -239,6 +334,14 @@ function SetRow({
         className={`grid h-12 w-12 place-items-center rounded-lg border ${set.done ? "border-primary bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}
       >
         <Check className="h-5 w-5" />
+      </Button>
+      <Button
+        variant="ghost"
+        aria-label={`Delete set ${index + 1}`}
+        onClick={onDelete}
+        className="grid h-10 w-9 place-items-center rounded-md text-muted-foreground hover:text-destructive"
+      >
+        <Trash2 className="h-4 w-4" />
       </Button>
     </>
   );

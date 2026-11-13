@@ -25,12 +25,11 @@ export function updateSessionSet(
   si: number,
   patch: Partial<SetLog>,
   now = Date.now(),
+  restSeconds = REST_SECONDS,
 ): Session {
   return {
     ...session,
-    ...(patch.done
-      ? { restTimer: { endAt: now + REST_SECONDS * 1000, seconds: REST_SECONDS } }
-      : {}),
+    ...(patch.done ? { restTimer: { endAt: now + restSeconds * 1000, seconds: restSeconds } } : {}),
     exercises: session.exercises.map((exercise, i) =>
       i === ei
         ? {

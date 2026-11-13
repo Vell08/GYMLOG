@@ -134,6 +134,13 @@ function RootComponent() {
   useEffect(() => {
     setupServiceWorker();
     void loadExercises();
+    try {
+      if (typeof Notification !== "undefined" && Notification.permission === "default") {
+        void Notification.requestPermission().catch(() => {});
+      }
+    } catch {
+      /* notifications unsupported */
+    }
   }, []);
 
   return (
