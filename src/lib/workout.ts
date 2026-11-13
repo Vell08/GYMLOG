@@ -1,6 +1,7 @@
 import { startOfWeek } from "date-fns";
 import { uid, sessionVolume, type Session, type SetLog } from "./db";
 import { getDay, type DayKey } from "./program";
+import type { CustomDay } from "./routines";
 
 export const REST_SECONDS = 90;
 export const emptySet = (): SetLog => ({ weight: null, reps: null, rir: null, done: false });
@@ -16,6 +17,22 @@ export function newSession(key: DayKey): Session {
       name: exercise.name,
       planned: `${exercise.sets} × ${exercise.reps}`,
       alt: exercise.alt,
+      exerciseId: exercise.exerciseId,
+      sets: Array.from({ length: exercise.sets }, emptySet),
+    })),
+  };
+}
+export function newCustomSession(day: CustomDay): Session {
+  return {
+    id: uid(),
+    day: `custom:${day.id}`,
+    title: `Custom — ${day.title}`,
+    startedAt: Date.now(),
+    finishedAt: null,
+    exercises: day.exercises.map((exercise) => ({
+      name: exercise.name,
+      planned: `${exercise.sets} × ${exercise.reps}`,
+      exerciseId: exercise.exerciseId,
       sets: Array.from({ length: exercise.sets }, emptySet),
     })),
   };

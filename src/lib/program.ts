@@ -5,6 +5,7 @@ export interface PlannedExercise {
   sets: number;
   reps: string;
   alt?: string;
+  exerciseId?: string; // exercise-library id for the demo GIF
 }
 
 export interface WorkoutDay {

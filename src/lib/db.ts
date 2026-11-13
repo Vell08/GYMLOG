@@ -1,4 +1,3 @@
-import type { DayKey } from "./program";
 import { validateBodyBackup, type BodyRecord, type BodyGoals } from "./body";
 
 export interface SetLog {
@@ -11,11 +10,12 @@ export interface ExerciseLog {
   name: string;
   planned: string; // e.g. "3 × 8–12"
   alt?: string | undefined;
+  exerciseId?: string | undefined; // exercise-library id for the demo GIF
   sets: SetLog[];
 }
 export interface Session {
   id: string;
-  day: DayKey;
+  day: string; // program DayKey ("mon"|"wed"|"fri") or "custom:<id>"
   title: string;
   startedAt: number;
   finishedAt: number | null; // null = unfinished/active

@@ -13,6 +13,7 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { setupServiceWorker } from "../lib/pwa";
+import { loadExercises } from "../lib/exercises";
 import { BottomNav } from "../components/BottomNav";
 
 function NotFoundComponent() {
@@ -131,6 +132,7 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   useEffect(() => {
     setupServiceWorker();
+    void loadExercises();
   }, []);
 
   return (

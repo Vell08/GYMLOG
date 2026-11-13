@@ -1,18 +1,24 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Dumbbell, Plus, Repeat } from "lucide-react";
+import { Check, Dumbbell, Plus, Repeat, Trash2, X } from "lucide-react";
 import { PageHeader, Panel } from "@/components/BottomNav";
 import { RestTimer } from "@/components/RestTimer";
 import { Button } from "@/components/ui/button";
-import { useSessions } from "@/hooks/use-gymlog";
-import { db, type Session, type SetLog } from "@/lib/db";
-import { emptySet, newSession, updateSessionSet } from "@/lib/workout";
 import {
-  PROGRAM,
-  getDay,
-  todaysWorkout,
-  type DayKey,
-} from "@/lib/program";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { useCustomDays, useSessions } from "@/hooks/use-gymlog";
+import { db, type Session, type SetLog } from "@/lib/db";
+import { exerciseGifUrl, useExerciseGif, useExercises, type Exercise } from "@/lib/exercises";
+import { newCustomDay, saveCustomDays, type CustomDay } from "@/lib/routines";
+import { emptySet, newCustomSession, newSession, updateSessionSet } from "@/lib/workout";
+import { PROGRAM, getDay, todaysWorkout, type DayKey } from "@/lib/program";
 
 export const Route = createFileRoute("/workout")({
   head: () => ({
@@ -33,18 +39,29 @@ export const Route = createFileRoute("/workout")({
 
 function WorkoutPage() {
   const { data: sessions, ready } = useSessions();
+  const { data: customDays } = useCustomDays();
+  const gifFor = useExerciseGif();
   const active = sessions.find((s) => !s.finishedAt);
-  const [pick, setPick] = useState<DayKey | null>(null);
+  const [pick, setPick] = useState<string | null>(null);
   useEffect(() => setPick(todaysWorkout(new Date())?.key ?? "mon"), []);
+  const [creating, setCreating] = useState(false);
+  const [pickerDayId, setPickerDayId] = useState<string | null>(null);
+
+  const patchDay = (id: string, fn: (d: CustomDay) => CustomDay) =>
+    void saveCustomDays(customDays.map((d) => (d.id === id ? fn(d) : d)));
 
   if (!ready || !pick) return null;
   if (active)
     return <ActiveWorkout session={active} history={sessions.filter((s) => s.finishedAt)} />;
 
-  const day = getDay(pick);
+  const custom = pick.startsWith("custom:")
+    ? customDays.find((d) => `custom:${d.id}` === pick)
+    : undefined;
+  const pickerDay = pickerDayId ? customDays.find((d) => d.id === pickerDayId) : undefined;
+
   return (
     <div>
-      <PageHeader eyebrow="Toji Program" title="Choose session" />
+      <PageHeader eyebrow="Workout" title="Choose session" />
       <div className="mb-4 grid grid-cols-3 gap-2">
         {PROGRAM.map((d) => (
           <Button
@@ -56,39 +73,342 @@ function WorkoutPage() {
             {d.label.slice(0, 3)}
           </Button>
         ))}
+        {customDays.map((d) => (
+          <Button
+            variant={pick === `custom:${d.id}` ? "default" : "secondary"}
+            key={d.id}
+            onClick={() => setPick(`custom:${d.id}`)}
+            className={`h-12 truncate rounded-lg border font-semibold ${pick === `custom:${d.id}` ? "border-primary bg-primary text-primary-foreground" : "bg-card"}`}
+          >
+            {d.title}
+          </Button>
+        ))}
+        <Button
+          variant="outline"
+          onClick={() => setCreating(true)}
+          className="h-12 rounded-lg border border-dashed font-semibold"
+        >
+          <Plus /> New day
+        </Button>
       </div>
-      <Panel>
-        <p className="text-lg font-bold">{day.title}</p>
+
+      {pick.startsWith("custom:") ? (
+        custom ? (
+          <CustomDayPanel
+            day={custom}
+            gifFor={gifFor}
+            onPatch={(fn) => patchDay(custom.id, fn)}
+            onDelete={() => {
+              if (confirm(`Delete "${custom.title}" and its routine?`)) {
+                void saveCustomDays(customDays.filter((d) => d.id !== custom.id));
+                setPick("mon");
+              }
+            }}
+            onAddExercise={() => setPickerDayId(custom.id)}
+          />
+        ) : (
+          <Panel>
+            <p className="font-bold">Custom day not found</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              It may have been deleted on another device.
+            </p>
+          </Panel>
+        )
+      ) : (
+        <ProgramDayPanel
+          dayKey={pick as DayKey}
+          gifFor={gifFor}
+          onStart={() => db.putSession(newSession(pick as DayKey))}
+        />
+      )}
+
+      <CreateDayDialog
+        open={creating}
+        onOpenChange={setCreating}
+        onCreate={(title) => {
+          const day = newCustomDay(title);
+          void saveCustomDays([...customDays, day]);
+          setPick(`custom:${day.id}`);
+        }}
+      />
+      {pickerDay && (
+        <ExercisePicker
+          open
+          onOpenChange={(open) => {
+            if (!open) setPickerDayId(null);
+          }}
+          onSelect={(e) => {
+            patchDay(pickerDay.id, (d) => ({
+              ...d,
+              exercises: [...d.exercises, { name: e.name, exerciseId: e.id, sets: 3, reps: "—" }],
+            }));
+            setPickerDayId(null);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function ProgramDayPanel({
+  dayKey,
+  gifFor,
+  onStart,
+}: {
+  dayKey: DayKey;
+  gifFor: (name: string, exerciseId?: string) => string | undefined;
+  onStart: () => void;
+}) {
+  const day = getDay(dayKey);
+  return (
+    <Panel>
+      <p className="text-lg font-bold">{day.title}</p>
+      <ul className="mt-3 divide-y">
+        {day.exercises.map((e) => (
+          <li key={e.name} className="flex items-center gap-3 py-3">
+            <ExerciseIcon src={gifFor(e.name, e.exerciseId)} />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-semibold">{e.name}</span>
+              {e.alt && (
+                <span className="block truncate text-xs text-muted-foreground">or {e.alt}</span>
+              )}
+            </span>
+            <span className="num shrink-0 text-xs text-muted-foreground">
+              {e.sets} sets{e.reps !== "—" && ` × ${e.reps}`}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <Button size="lg" className="mt-4 h-12 w-full text-base" onClick={onStart}>
+        Start {day.label}
+      </Button>
+    </Panel>
+  );
+}
+
+function CustomDayPanel({
+  day,
+  gifFor,
+  onPatch,
+  onDelete,
+  onAddExercise,
+}: {
+  day: CustomDay;
+  gifFor: (name: string, exerciseId?: string) => string | undefined;
+  onPatch: (fn: (d: CustomDay) => CustomDay) => void;
+  onDelete: () => void;
+  onAddExercise: () => void;
+}) {
+  const setExercise = (i: number, patch: Partial<CustomDay["exercises"][number]>) =>
+    onPatch((d) => ({
+      ...d,
+      exercises: d.exercises.map((e, j) => (j === i ? { ...e, ...patch } : e)),
+    }));
+  return (
+    <Panel>
+      <div className="flex items-center justify-between gap-2">
+        <p className="truncate text-lg font-bold">{day.title}</p>
+        <Button
+          variant="outline"
+          onClick={onDelete}
+          className="flex h-9 shrink-0 items-center gap-1 rounded-md border px-2 text-xs text-muted-foreground"
+        >
+          <Trash2 className="h-3.5 w-3.5" /> Delete
+        </Button>
+      </div>
+      {day.exercises.length === 0 ? (
+        <p className="mt-3 text-sm text-muted-foreground">
+          No exercises yet — add some from the library.
+        </p>
+      ) : (
         <ul className="mt-3 divide-y">
-          {day.exercises.map((e) => (
-            <li key={e.name} className="flex items-center gap-3 py-3">
-              <ExerciseIcon />
+          {day.exercises.map((e, i) => (
+            <li key={i} className="flex items-center gap-3 py-3">
+              <ExerciseIcon src={gifFor(e.name, e.exerciseId)} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold">{e.name}</span>
-                {e.alt && (
-                  <span className="block truncate text-xs text-muted-foreground">or {e.alt}</span>
-                )}
+                <span className="mt-1 flex items-center gap-2">
+                  <input
+                    aria-label={`${e.name} sets`}
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    value={e.sets}
+                    onChange={(ev) =>
+                      setExercise(i, { sets: Math.max(1, Number(ev.target.value) || 1) })
+                    }
+                    className="field num h-8 w-14 px-1 text-center text-sm"
+                  />
+                  <span className="text-xs text-muted-foreground">sets ×</span>
+                  <input
+                    aria-label={`${e.name} reps`}
+                    value={e.reps}
+                    placeholder="reps"
+                    onChange={(ev) => setExercise(i, { reps: ev.target.value })}
+                    className="field h-8 w-24 px-2 text-sm"
+                  />
+                </span>
               </span>
-              <span className="num shrink-0 text-xs text-muted-foreground">
-                {e.sets} sets{e.reps !== "—" && ` × ${e.reps}`}
-              </span>
+              <Button
+                variant="ghost"
+                aria-label={`Remove ${e.name}`}
+                onClick={() =>
+                  onPatch((d) => ({
+                    ...d,
+                    exercises: d.exercises.filter((_, j) => j !== i),
+                  }))
+                }
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-md text-muted-foreground"
+              >
+                <X className="h-4 w-4" />
+              </Button>
             </li>
           ))}
         </ul>
+      )}
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        <Button variant="secondary" className="h-12" onClick={onAddExercise}>
+          <Plus /> Add Exercise
+        </Button>
         <Button
           size="lg"
-          className="mt-4 h-12 w-full text-base"
-          onClick={() => db.putSession(newSession(pick))}
+          className="h-12 text-base"
+          disabled={day.exercises.length === 0}
+          onClick={() => db.putSession(newCustomSession(day))}
         >
-          Start {day.label}
+          Start workout
         </Button>
-      </Panel>
-    </div>
+      </div>
+    </Panel>
+  );
+}
+
+function CreateDayDialog({
+  open,
+  onOpenChange,
+  onCreate,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onCreate: (title: string) => void;
+}) {
+  const [title, setTitle] = useState("");
+  const submit = () => {
+    if (!title.trim()) return;
+    onCreate(title);
+    setTitle("");
+    onOpenChange(false);
+  };
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>New custom day</DialogTitle>
+          <DialogDescription>Name your routine, e.g. “Day 1 - Push”.</DialogDescription>
+        </DialogHeader>
+        <Input
+          autoFocus
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && submit()}
+          placeholder="Day 1 - Push"
+        />
+        <Button className="h-11 w-full" onClick={submit} disabled={!title.trim()}>
+          Create day
+        </Button>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ExercisePicker({
+  open,
+  onOpenChange,
+  onSelect,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSelect: (exercise: Exercise) => void;
+}) {
+  const { exercises, ready, error } = useExercises();
+  const [query, setQuery] = useState("");
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const list = q
+      ? exercises.filter(
+          (e) =>
+            e.name.toLowerCase().includes(q) ||
+            e.bodyPart.toLowerCase().includes(q) ||
+            e.equipment.toLowerCase().includes(q),
+        )
+      : exercises;
+    return list.slice(0, 80);
+  }, [exercises, query]);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="flex max-h-[85vh] flex-col">
+        <DialogHeader>
+          <DialogTitle>Add exercise</DialogTitle>
+          <DialogDescription>
+            Search the exercise library{ready ? ` (${exercises.length} exercises)` : ""}.
+          </DialogDescription>
+        </DialogHeader>
+        <Input
+          autoFocus
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search by name, body part or equipment…"
+        />
+        <ScrollArea className="mt-3 min-h-0 flex-1">
+          {!ready && !error && <p className="p-4 text-sm text-muted-foreground">Loading…</p>}
+          {error && (
+            <p className="p-4 text-sm text-muted-foreground">
+              Could not load the exercise library. Check your connection and try again.
+            </p>
+          )}
+          {ready && filtered.length === 0 && (
+            <p className="p-4 text-sm text-muted-foreground">No exercises match.</p>
+          )}
+          <ul className="pb-2">
+            {filtered.map((e) => (
+              <li key={e.id}>
+                <button
+                  type="button"
+                  onClick={() => onSelect(e)}
+                  className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-accent"
+                >
+                  <span className="relative grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-lg bg-primary/10 text-primary">
+                    <Dumbbell className="h-5 w-5" aria-hidden="true" />
+                    <img
+                      src={exerciseGifUrl(e.id)}
+                      alt=""
+                      loading="lazy"
+                      className="absolute inset-0 h-full w-full object-cover"
+                      onError={(ev) => {
+                        ev.currentTarget.style.display = "none";
+                      }}
+                    />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold">{e.name}</span>
+                    <span className="block truncate text-xs capitalize text-muted-foreground">
+                      {[e.bodyPart, e.equipment].filter(Boolean).join(" · ")}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </ScrollArea>
+      </DialogContent>
+    </Dialog>
   );
 }
 
 function ActiveWorkout({ session, history }: { session: Session; history: Session[] }) {
   const navigate = useNavigate();
+  const gifFor = useExerciseGif();
   const [current, setCurrent] = useState(session);
   const latest = useRef(session);
   const [saveError, setSaveError] = useState("");
@@ -166,7 +486,7 @@ function ActiveWorkout({ session, history }: { session: Session; history: Sessio
           <Panel key={ei}>
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-3">
-                <ExerciseIcon />
+                <ExerciseIcon src={gifFor(ex.name, ex.exerciseId)} />
                 <div className="min-w-0">
                   <p className="truncate text-base font-bold tracking-tight">{ex.name}</p>
                   <p className="num text-xs text-muted-foreground">{ex.planned}</p>
@@ -236,10 +556,21 @@ function ActiveWorkout({ session, history }: { session: Session; history: Sessio
   );
 }
 
-function ExerciseIcon() {
+function ExerciseIcon({ src }: { src?: string | undefined }) {
   return (
-    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+    <span className="relative grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-lg bg-primary/10 text-primary">
       <Dumbbell className="h-5 w-5" aria-hidden="true" />
+      {src && (
+        <img
+          src={src}
+          alt=""
+          loading="lazy"
+          className="absolute inset-0 h-full w-full object-cover"
+          onError={(e) => {
+            e.currentTarget.style.display = "none";
+          }}
+        />
+      )}
     </span>
   );
 }
