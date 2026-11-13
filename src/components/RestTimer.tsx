@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Minus, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { remainingSeconds } from "@/lib/workout";
@@ -6,6 +6,11 @@ import { remainingSeconds } from "@/lib/workout";
 function stopVibration() {
   if ("vibrate" in navigator) navigator.vibrate?.(0);
 }
+
+type WakeLockSentinel = { release: () => Promise<void> };
+type WakeLockNavigator = Navigator & {
+  wakeLock?: { request: (type: "screen") => Promise<WakeLockSentinel> };
+};
 
 export function RestTimer({
   endAt,
@@ -20,21 +25,88 @@ export function RestTimer({
 }) {
   const [now, setNow] = useState(Date.now());
   const vibeRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const lockRef = useRef<WakeLockSentinel | null>(null);
+  const finishedRef = useRef(false);
 
+  const left = remainingSeconds(endAt, now);
+  const finished = left === 0;
+  useEffect(() => {
+    finishedRef.current = finished;
+  }, [finished]);
+
+  // Re-render tick only — the countdown itself is derived from endAt - Date.now(),
+  // so backgrounding/locking the phone cannot drift the timer.
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(t);
   }, []);
 
-  const left = remainingSeconds(endAt, now);
-  const finished = left === 0;
+  const releaseLock = () => {
+    const lock = lockRef.current;
+    lockRef.current = null;
+    void lock?.release().catch(() => {});
+  };
+
+  const acquireLock = useCallback(async () => {
+    try {
+      const nav = navigator as WakeLockNavigator;
+      if (
+        nav.wakeLock &&
+        document.visibilityState === "visible" &&
+        !finishedRef.current &&
+        !lockRef.current
+      ) {
+        lockRef.current = await nav.wakeLock.request("screen");
+      }
+    } catch {
+      /* wake lock unsupported or denied */
+    }
+  }, []);
+
+  // Keep the screen awake while resting; re-acquire after the OS drops the lock
+  // on hide, and snap `now` forward instantly when the page becomes visible again.
+  useEffect(() => {
+    void acquireLock();
+    const onVisibility = () => {
+      setNow(Date.now());
+      if (document.visibilityState === "visible") void acquireLock();
+      else releaseLock();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      releaseLock();
+    };
+  }, [acquireLock]);
+
+  // Best-effort notification permission; shown when the timer hits zero.
+  useEffect(() => {
+    try {
+      if (typeof Notification !== "undefined" && Notification.permission === "default") {
+        void Notification.requestPermission().catch(() => {});
+      }
+    } catch {
+      /* notifications unsupported */
+    }
+  }, []);
 
   useEffect(() => {
     if (finished) {
+      releaseLock();
       if ("vibrate" in navigator) navigator.vibrate?.([200, 100, 200]);
+      try {
+        if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+          new Notification("Rest over", { body: "Time to get back to your workout." });
+        }
+      } catch {
+        /* notification failed */
+      }
       vibeRef.current = setInterval(() => {
         if ("vibrate" in navigator) navigator.vibrate?.([200, 100, 200]);
       }, 1000);
+    } else {
+      // restarted after finishing — take the wake lock again
+      void acquireLock();
     }
     return () => {
       if (vibeRef.current) {
@@ -43,7 +115,7 @@ export function RestTimer({
         stopVibration();
       }
     };
-  }, [finished]);
+  }, [finished, acquireLock]);
 
   const stopAlarm = () => {
     if (vibeRef.current) {
