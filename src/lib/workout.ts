@@ -54,3 +54,9 @@ export function weeklyVolumes(sessions: Session[]) {
 export function remainingSeconds(endAt: number, now: number) {
   return Math.max(0, Math.ceil((endAt - now) / 1000));
 }
+
+/** Epley formula: 1RM = weight × (1 + reps/30). Returns null for invalid inputs. */
+export function epley1RM(weight: number | null, reps: number | null): number | null {
+  if (weight == null || reps == null || reps <= 0 || weight <= 0) return null;
+  return Math.round(weight * (1 + reps / 30) * 10) / 10;
+}

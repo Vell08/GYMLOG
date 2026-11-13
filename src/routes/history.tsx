@@ -4,7 +4,8 @@ import { ChevronDown, Trash2 } from "lucide-react";
 import { PageHeader, Panel } from "@/components/BottomNav";
 import { useSessions } from "@/hooks/use-gymlog";
 import { Button } from "@/components/ui/button";
-import { db, sessionVolume } from "@/lib/db";
+import { db, sessionVolume, type SetLog } from "@/lib/db";
+import { epley1RM } from "@/lib/workout";
 
 export const Route = createFileRoute("/history")({
   head: () => ({
@@ -60,20 +61,33 @@ function HistoryPage() {
               </Button>
               {isOpen && (
                 <div className="mt-3 space-y-2 border-t pt-3">
-                  {s.exercises.map((e, i) => (
-                    <div key={i} className="text-sm">
-                      <p className="font-medium">{e.name}</p>
-                      <p className="num text-xs text-muted-foreground">
-                        {e.sets
-                          .filter((x) => x.done)
-                          .map(
-                            (x) =>
-                              `${x.weight ?? "–"}kg×${x.reps ?? "–"}${x.rir != null ? ` @${x.rir}` : ""}`,
-                          )
-                          .join("  ") || "not performed"}
-                      </p>
-                    </div>
-                  ))}
+                  {s.exercises.map((e, i) => {
+                    const doneSets = e.sets.filter((x) => x.done);
+                    const best1RM = doneSets.reduce<number | null>((best, x) => {
+                      const est = epley1RM(x.weight, x.reps);
+                      return est != null && (best == null || est > best) ? est : best;
+                    }, null);
+                    return (
+                      <div key={i} className="text-sm">
+                        <div className="flex items-center justify-between">
+                          <p className="font-medium">{e.name}</p>
+                          {best1RM != null && (
+                            <span className="num text-xs font-semibold text-primary">
+                              est. 1RM {best1RM} kg
+                            </span>
+                          )}
+                        </div>
+                        <p className="num text-xs text-muted-foreground">
+                          {doneSets
+                            .map(
+                              (x: SetLog) =>
+                                `${x.weight ?? "–"}kg×${x.reps ?? "–"}${x.rir != null ? ` @${x.rir}` : ""}`,
+                            )
+                            .join("  ") || "not performed"}
+                        </p>
+                      </div>
+                    );
+                  })}
                   <Button
                     variant="ghost"
                     onClick={() => confirm("Delete this session?") && db.deleteSession(s.id)}
