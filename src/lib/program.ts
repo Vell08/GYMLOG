@@ -16,13 +16,28 @@ export interface WorkoutDay {
   exercises: PlannedExercise[];
 }
 
-export const PLACEHOLDER_EXERCISE_GIF =
-  "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=800&auto=format&fit=crop";
+const unsplash = (photoId: string) =>
+  `https://images.unsplash.com/photo-${photoId}?q=80&w=800&auto=format&fit=crop`;
 
-const CHEST_PRESS_GIF =
-  "https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExbG52Z2F5eW9xZ3R4Z3R4Z3R4Z3R4Z3R4Z3R4Z3R4JmVwPXYxX2ludGVybmFsX2dpZl9ieV9pZCZjdD1n/l0HlvtIPzPdt2usKs/giphy.gif";
-// The v1.* tracking path for this GIF returns 404; the canonical path serves it.
-const LAT_PULLDOWN_GIF = "https://media.giphy.com/media/3o7TKr7Vz0Q2rC9q5W/giphy.gif";
+export const PLACEHOLDER_EXERCISE_GIF = unsplash("1534438327276-14e5300c3a48");
+
+const IMG = {
+  chestPress: unsplash("1585152968992-d2b9444408cc"),
+  latPulldown: unsplash("1603287681836-b174ce5074c2"),
+  seatedRow: unsplash("1579758629938-03607ccdbaba"),
+  chestFly: unsplash("1597452485669-2c7bb5fef90d"),
+  lateralRaise: unsplash("1583454110551-21f2fa2afe61"),
+  backExtension: unsplash("1541534741688-6078c6bfb5c5"),
+  legPress: unsplash("1567598508481-65985588e295"),
+  legExtension: unsplash("1517836357463-d25dfeac3438"),
+  legCurl: unsplash("1534367507873-d2d7e24c797f"),
+  abCrunch: unsplash("1566241142559-40e1dab266c6"),
+  torsoRotation: unsplash("1599058917212-d750089bc07e"),
+  bicepsCurl: unsplash("1581009146145-b5ef050c2e1e"),
+  shoulderPress: unsplash("1532029837206-abbe2b7620e3"),
+  tricepsPushdown: unsplash("1598971639058-fab3c3109a00"),
+  hammerCurl: unsplash("1584735935682-2f2b69dff9d2"),
+};
 
 export const PROGRAM: WorkoutDay[] = [
   {
@@ -31,12 +46,12 @@ export const PROGRAM: WorkoutDay[] = [
     label: "Monday",
     title: "Chest & Back A",
     exercises: [
-      { name: "Chest Press Machine", sets: 4, reps: "8–12", imageUrl: CHEST_PRESS_GIF },
-      { name: "Lat Pulldown", sets: 4, reps: "8–12", imageUrl: LAT_PULLDOWN_GIF },
-      { name: "Seated Row", sets: 3, reps: "—", imageUrl: PLACEHOLDER_EXERCISE_GIF },
-      { name: "Chest Fly", sets: 3, reps: "—", imageUrl: PLACEHOLDER_EXERCISE_GIF },
-      { name: "Lateral Raise", sets: 3, reps: "—", imageUrl: PLACEHOLDER_EXERCISE_GIF },
-      { name: "Back Extension", sets: 3, reps: "—", imageUrl: PLACEHOLDER_EXERCISE_GIF },
+      { name: "Chest Press Machine", sets: 4, reps: "8–12", imageUrl: IMG.chestPress },
+      { name: "Lat Pulldown", sets: 4, reps: "8–12", imageUrl: IMG.latPulldown },
+      { name: "Seated Row", sets: 3, reps: "—", imageUrl: IMG.seatedRow },
+      { name: "Chest Fly", sets: 3, reps: "—", imageUrl: IMG.chestFly },
+      { name: "Lateral Raise", sets: 3, reps: "—", imageUrl: IMG.lateralRaise },
+      { name: "Back Extension", sets: 3, reps: "—", imageUrl: IMG.backExtension },
     ],
   },
   {
@@ -45,12 +60,12 @@ export const PROGRAM: WorkoutDay[] = [
     label: "Wednesday",
     title: "Legs & Core",
     exercises: [
-      { name: "Leg Press", sets: 4, reps: "10–15", imageUrl: PLACEHOLDER_EXERCISE_GIF },
-      { name: "Leg Extension", sets: 3, reps: "—", imageUrl: PLACEHOLDER_EXERCISE_GIF },
-      { name: "Prone Leg Curl", sets: 3, reps: "—", imageUrl: PLACEHOLDER_EXERCISE_GIF },
-      { name: "Abdominal Crunch", sets: 4, reps: "—", imageUrl: PLACEHOLDER_EXERCISE_GIF },
-      { name: "Torso Rotation", sets: 3, reps: "—", imageUrl: PLACEHOLDER_EXERCISE_GIF },
-      { name: "Cable Biceps Curl", sets: 2, reps: "—", imageUrl: PLACEHOLDER_EXERCISE_GIF },
+      { name: "Leg Press", sets: 4, reps: "10–15", imageUrl: IMG.legPress },
+      { name: "Leg Extension", sets: 3, reps: "—", imageUrl: IMG.legExtension },
+      { name: "Prone Leg Curl", sets: 3, reps: "—", imageUrl: IMG.legCurl },
+      { name: "Abdominal Crunch", sets: 4, reps: "—", imageUrl: IMG.abCrunch },
+      { name: "Torso Rotation", sets: 3, reps: "—", imageUrl: IMG.torsoRotation },
+      { name: "Cable Biceps Curl", sets: 2, reps: "—", imageUrl: IMG.bicepsCurl },
     ],
   },
   {
@@ -59,13 +74,13 @@ export const PROGRAM: WorkoutDay[] = [
     label: "Friday",
     title: "Chest, Back & Shoulders B",
     exercises: [
-      { name: "Chest Fly", sets: 3, reps: "—", imageUrl: PLACEHOLDER_EXERCISE_GIF },
-      { name: "Seated Row", sets: 4, reps: "—", imageUrl: PLACEHOLDER_EXERCISE_GIF },
-      { name: "Shoulder Press", sets: 4, reps: "—", imageUrl: PLACEHOLDER_EXERCISE_GIF },
-      { name: "Lat Pulldown", sets: 3, reps: "—", imageUrl: LAT_PULLDOWN_GIF },
-      { name: "Lateral Raise", sets: 4, reps: "—", imageUrl: PLACEHOLDER_EXERCISE_GIF },
-      { name: "Rope Triceps Pushdown", sets: 2, reps: "—", imageUrl: PLACEHOLDER_EXERCISE_GIF },
-      { name: "Rope Hammer Curl", sets: 2, reps: "—", imageUrl: PLACEHOLDER_EXERCISE_GIF },
+      { name: "Chest Fly", sets: 3, reps: "—", imageUrl: IMG.chestFly },
+      { name: "Seated Row", sets: 4, reps: "—", imageUrl: IMG.seatedRow },
+      { name: "Shoulder Press", sets: 4, reps: "—", imageUrl: IMG.shoulderPress },
+      { name: "Lat Pulldown", sets: 3, reps: "—", imageUrl: IMG.latPulldown },
+      { name: "Lateral Raise", sets: 4, reps: "—", imageUrl: IMG.lateralRaise },
+      { name: "Rope Triceps Pushdown", sets: 2, reps: "—", imageUrl: IMG.tricepsPushdown },
+      { name: "Rope Hammer Curl", sets: 2, reps: "—", imageUrl: IMG.hammerCurl },
     ],
   },
 ];
@@ -76,14 +91,13 @@ export function getDay(key: DayKey): WorkoutDay {
   return day;
 }
 
-/** Sessions saved before images existed have no imageUrl, so fall back to the program entry. */
+/** Saved sessions may hold missing or outdated URLs, so the current program entry wins. */
 export function exerciseImageUrl(exercise: { name: string; imageUrl?: string | undefined }): string | undefined {
-  if (exercise.imageUrl) return exercise.imageUrl;
   for (const day of PROGRAM) {
     const match = day.exercises.find((e) => e.name === exercise.name);
     if (match) return match.imageUrl;
   }
-  return undefined;
+  return exercise.imageUrl;
 }
 
 export function todaysWorkout(date: Date): WorkoutDay | undefined {
