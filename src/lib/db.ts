@@ -20,6 +20,7 @@ export interface Session {
   startedAt: number;
   finishedAt: number | null; // null = unfinished/active
   exercises: ExerciseLog[];
+  restTimer?: { endAt: number; seconds: number } | null;
 }
 export interface JournalEntry {
   id: string;
@@ -44,8 +45,10 @@ function open(): Promise<IDBDatabase> {
       const req = indexedDB.open(DB_NAME, VERSION);
       req.onupgradeneeded = () => {
         const db = req.result;
-        if (!db.objectStoreNames.contains("sessions")) db.createObjectStore("sessions", { keyPath: "id" });
-        if (!db.objectStoreNames.contains("journal")) db.createObjectStore("journal", { keyPath: "id" });
+        if (!db.objectStoreNames.contains("sessions"))
+          db.createObjectStore("sessions", { keyPath: "id" });
+        if (!db.objectStoreNames.contains("journal"))
+          db.createObjectStore("journal", { keyPath: "id" });
         if (!db.objectStoreNames.contains("kv")) db.createObjectStore("kv");
         if (!db.objectStoreNames.contains("body")) db.createObjectStore("body", { keyPath: "id" });
       };
@@ -56,7 +59,11 @@ function open(): Promise<IDBDatabase> {
   return dbPromise;
 }
 
-function tx<T>(store: StoreName, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T> | void): Promise<T> {
+function tx<T>(
+  store: StoreName,
+  mode: IDBTransactionMode,
+  fn: (s: IDBObjectStore) => IDBRequest<T> | void,
+): Promise<T> {
   return open().then(
     (db) =>
       new Promise<T>((resolve, reject) => {
@@ -71,15 +78,28 @@ function tx<T>(store: StoreName, mode: IDBTransactionMode, fn: (s: IDBObjectStor
 }
 
 const emit = () => window.dispatchEvent(new Event("gymlog:change"));
+const SNAPSHOT_PREFIX = "gymlog:session:";
+function clearSnapshots() {
+  for (const key of Object.keys(localStorage)) {
+    if (key.startsWith(SNAPSHOT_PREFIX)) localStorage.removeItem(key);
+  }
+}
 
 export const db = {
   allSessions: () => tx<Session[]>("sessions", "readonly", (s) => s.getAll()),
   putSession: async (v: Session) => {
+    // Synchronous recovery copy; IndexedDB remains the durable source of truth.
+    try {
+      localStorage.setItem(`${SNAPSHOT_PREFIX}${v.id}`, JSON.stringify(v));
+    } catch {
+      /* IndexedDB still saves if localStorage is full. */
+    }
     await tx("sessions", "readwrite", (s) => s.put(v));
     emit();
   },
   deleteSession: async (id: string) => {
     await tx("sessions", "readwrite", (s) => s.delete(id));
+    localStorage.removeItem(`${SNAPSHOT_PREFIX}${id}`);
     emit();
   },
   allJournal: () => tx<JournalEntry[]>("journal", "readonly", (s) => s.getAll()),
@@ -100,7 +120,8 @@ export const db = {
     await tx("body", "readwrite", (s) => s.delete(id));
     emit();
   },
-  getKV: <T>(key: string) => tx<T | undefined>("kv", "readonly", (s) => s.get(key) as IDBRequest<T | undefined>),
+  getKV: <T>(key: string) =>
+    tx<T | undefined>("kv", "readonly", (s) => s.get(key) as IDBRequest<T | undefined>),
   setKV: async (key: string, v: unknown) => {
     await tx("kv", "readwrite", (s) => s.put(v, key));
     emit();
@@ -114,7 +135,15 @@ export const db = {
       this.getKV<number>("heightCm"),
       this.getKV<BodyGoals>("bodyGoals"),
     ]);
-    return { app: "GYMLOG", version: 2, exportedAt: new Date().toISOString(), sessions, journal, body, settings: { restSeconds, heightCm, bodyGoals } };
+    return {
+      app: "GYMLOG",
+      version: 2,
+      exportedAt: new Date().toISOString(),
+      sessions,
+      journal,
+      body,
+      settings: { restSeconds, heightCm, bodyGoals },
+    };
   },
   async importAll(data: unknown) {
     const d = data as {
@@ -127,7 +156,8 @@ export const db = {
     if (!d || d.app !== "GYMLOG" || !Array.isArray(d.sessions) || !Array.isArray(d.journal)) {
       throw new Error("Not a valid GYMLOG backup file");
     }
-    if (!d.sessions.every((x) => x && typeof x.id === "string" && Array.isArray(x.exercises))) throw new Error("Backup has invalid workout records");
+    if (!d.sessions.every((x) => x && typeof x.id === "string" && Array.isArray(x.exercises)))
+      throw new Error("Backup has invalid workout records");
     // Old (v1) backups have no body section: keep existing body data untouched in that case.
     const body = d.body === undefined ? null : validateBodyBackup(d.body);
     const conn = await open();
@@ -140,23 +170,35 @@ export const db = {
       }
       const kv = t.objectStore("kv");
       if (typeof d.settings?.heightCm === "number") kv.put(d.settings.heightCm, "heightCm");
-      if (d.settings?.bodyGoals && typeof d.settings.bodyGoals === "object") kv.put(d.settings.bodyGoals, "bodyGoals");
+      if (d.settings?.bodyGoals && typeof d.settings.bodyGoals === "object")
+        kv.put(d.settings.bodyGoals, "bodyGoals");
       const ss = t.objectStore("sessions");
       const js = t.objectStore("journal");
       ss.clear();
       js.clear();
-      d.sessions!.forEach((x) => ss.put(x));
-      d.journal!.forEach((x) => js.put(x));
-      if (typeof d.settings?.restSeconds === "number") t.objectStore("kv").put(d.settings.restSeconds, "restSeconds");
+      d.sessions?.forEach((x) => ss.put(x));
+      d.journal?.forEach((x) => js.put(x));
+      if (typeof d.settings?.restSeconds === "number")
+        t.objectStore("kv").put(d.settings.restSeconds, "restSeconds");
       t.oncomplete = () => resolve();
       t.onerror = () => reject(t.error);
     });
+    clearSnapshots();
     emit();
   },
 };
 
 export const uid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
-export const setVolume = (s: SetLog) => (s.done && s.weight && s.reps ? s.weight * s.reps : 0);
+export const setVolume = (s: SetLog) =>
+  s.done &&
+  s.weight != null &&
+  s.reps != null &&
+  Number.isFinite(s.weight) &&
+  Number.isFinite(s.reps) &&
+  s.weight >= 0 &&
+  s.reps >= 0
+    ? s.weight * s.reps
+    : 0;
 export const sessionVolume = (s: Session) =>
   s.exercises.reduce((a, e) => a + e.sets.reduce((b, x) => b + setVolume(x), 0), 0);

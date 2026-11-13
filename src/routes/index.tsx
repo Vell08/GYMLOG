@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { title: "GYMLOG — Dashboard" },
       { name: "description", content: "Today's workout, next session and weekly count." },
       { property: "og:title", content: "GYMLOG — Dashboard" },
@@ -29,11 +31,25 @@ function Dashboard() {
   const weekStart = startOfWeek(now, { weekStartsOn: 1 }).getTime();
   const weekCount = sessions.filter((s) => s.finishedAt && s.startedAt >= weekStart).length;
   const active = sessions.find((s) => !s.finishedAt);
-  const doneToday = today && sessions.some((s) => s.finishedAt && s.day === today.key && new Date(s.startedAt).toDateString() === now.toDateString());
+  const doneToday =
+    today &&
+    sessions.some(
+      (s) =>
+        s.finishedAt &&
+        s.day === today.key &&
+        new Date(s.startedAt).toDateString() === now.toDateString(),
+    );
 
   return (
     <div className="space-y-4">
-      <PageHeader eyebrow={now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" })} title="GYMLOG" />
+      <PageHeader
+        eyebrow={now.toLocaleDateString(undefined, {
+          weekday: "long",
+          day: "numeric",
+          month: "short",
+        })}
+        title="GYMLOG"
+      />
 
       {active && (
         <Panel className="border-primary/60">
@@ -71,11 +87,16 @@ function Dashboard() {
           <p className="eyebrow">Next</p>
           <p className="mt-1 font-bold">{next.day.label}</p>
           <p className="text-sm text-muted-foreground">{next.day.title}</p>
-          <p className="num mt-2 text-xs text-muted-foreground">in {next.inDays} day{next.inDays > 1 ? "s" : ""}</p>
+          <p className="num mt-2 text-xs text-muted-foreground">
+            in {next.inDays} day{next.inDays > 1 ? "s" : ""}
+          </p>
         </Panel>
         <Panel>
           <p className="eyebrow">This week</p>
-          <p className="num mt-1 text-4xl font-bold">{ready ? weekCount : "–"}<span className="text-lg text-muted-foreground">/3</span></p>
+          <p className="num mt-1 text-4xl font-bold">
+            {ready ? weekCount : "–"}
+            <span className="text-lg text-muted-foreground">/3</span>
+          </p>
           <p className="text-sm text-muted-foreground">sessions</p>
         </Panel>
       </div>

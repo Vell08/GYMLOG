@@ -1,19 +1,18 @@
 import { Link } from "@tanstack/react-router";
-import { Home, Dumbbell, History, TrendingUp, NotebookPen, Settings } from "lucide-react";
+import { Home, Dumbbell, History, TrendingUp, Settings } from "lucide-react";
 
 const items = [
   { to: "/", label: "Home", icon: Home },
   { to: "/workout", label: "Workout", icon: Dumbbell },
-  { to: "/history", label: "History", icon: History },
   { to: "/progress", label: "Progress", icon: TrendingUp },
-  { to: "/journal", label: "Body", icon: NotebookPen },
+  { to: "/history", label: "History", icon: History },
   { to: "/settings", label: "Settings", icon: Settings },
 ] as const;
 
 export function BottomNav() {
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
-      <ul className="mx-auto grid max-w-md grid-cols-6">
+      <ul className="mx-auto grid max-w-md grid-cols-5">
         {items.map(({ to, label, icon: Icon }) => (
           <li key={to}>
             <Link
@@ -40,6 +39,12 @@ export function PageHeader({ eyebrow, title }: { eyebrow?: string; title: string
   );
 }
 
-export function Panel({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+export function Panel({
+  children,
+  className = "",
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
   return <section className={`rounded-xl border bg-card p-4 ${className}`}>{children}</section>;
 }
