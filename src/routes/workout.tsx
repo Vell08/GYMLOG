@@ -1,13 +1,18 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Plus, Repeat } from "lucide-react";
+import { Check, Dumbbell, Plus, Repeat } from "lucide-react";
 import { PageHeader, Panel } from "@/components/BottomNav";
 import { RestTimer } from "@/components/RestTimer";
 import { Button } from "@/components/ui/button";
 import { useSessions } from "@/hooks/use-gymlog";
 import { db, type Session, type SetLog } from "@/lib/db";
 import { emptySet, newSession, updateSessionSet } from "@/lib/workout";
-import { PROGRAM, getDay, todaysWorkout, type DayKey } from "@/lib/program";
+import {
+  PROGRAM,
+  getDay,
+  todaysWorkout,
+  type DayKey,
+} from "@/lib/program";
 
 export const Route = createFileRoute("/workout")({
   head: () => ({
@@ -56,12 +61,15 @@ function WorkoutPage() {
         <p className="text-lg font-bold">{day.title}</p>
         <ul className="mt-3 divide-y">
           {day.exercises.map((e) => (
-            <li key={e.name} className="flex justify-between py-2 text-sm">
-              <span>
-                {e.name}
-                {e.alt && <span className="text-muted-foreground"> / {e.alt}</span>}
+            <li key={e.name} className="flex items-center gap-3 py-3">
+              <ExerciseIcon />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold">{e.name}</span>
+                {e.alt && (
+                  <span className="block truncate text-xs text-muted-foreground">or {e.alt}</span>
+                )}
               </span>
-              <span className="num text-muted-foreground">
+              <span className="num shrink-0 text-xs text-muted-foreground">
                 {e.sets} sets{e.reps !== "—" && ` × ${e.reps}`}
               </span>
             </li>
@@ -156,10 +164,13 @@ function ActiveWorkout({ session, history }: { session: Session; history: Sessio
         const prev = previous.get(ex.name);
         return (
           <Panel key={ei}>
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="font-bold">{ex.name}</p>
-                <p className="num text-xs text-muted-foreground">{ex.planned}</p>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-3">
+                <ExerciseIcon />
+                <div className="min-w-0">
+                  <p className="truncate text-base font-bold tracking-tight">{ex.name}</p>
+                  <p className="num text-xs text-muted-foreground">{ex.planned}</p>
+                </div>
               </div>
               {ex.alt && (
                 <Button
@@ -222,6 +233,14 @@ function ActiveWorkout({ session, history }: { session: Session; history: Sessio
         />
       )}
     </div>
+  );
+}
+
+function ExerciseIcon() {
+  return (
+    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+      <Dumbbell className="h-5 w-5" aria-hidden="true" />
+    </span>
   );
 }
 
