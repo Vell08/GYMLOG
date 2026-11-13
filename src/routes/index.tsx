@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { startOfWeek } from "date-fns";
 import { PageHeader, Panel } from "@/components/BottomNav";
+import { MuscleHeatmap } from "@/components/MuscleHeatmap";
 import { Button } from "@/components/ui/button";
 import { useCustomDays, useSessions } from "@/hooks/use-gymlog";
 
@@ -73,6 +74,8 @@ function Dashboard() {
           <p className="text-sm text-muted-foreground">sessions</p>
         </Panel>
       </div>
+
+      <MuscleHeatmap />
     </div>
   );
 }
