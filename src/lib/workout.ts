@@ -16,7 +16,6 @@ export function newSession(key: DayKey): Session {
       name: exercise.name,
       planned: `${exercise.sets} × ${exercise.reps}`,
       alt: exercise.alt,
-      imageUrl: exercise.imageUrl,
       sets: Array.from({ length: exercise.sets }, emptySet),
     })),
   };
