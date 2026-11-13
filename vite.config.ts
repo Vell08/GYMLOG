@@ -36,9 +36,18 @@ export default defineConfig({
               options: { cacheName: "gymlog-pages", networkTimeoutSeconds: 3 },
             },
             {
-              urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/assets/"),
+              urlPattern: ({ url, sameOrigin }) =>
+                sameOrigin && url.pathname.startsWith("/assets/"),
               handler: "CacheFirst",
               options: { cacheName: "gymlog-assets" },
+            },
+            {
+              urlPattern: /^https:\/\/raw\.githubusercontent\.com\/.*\.gif$/,
+              handler: "CacheFirst",
+              options: {
+                cacheName: "gymlog-exercise-gifs",
+                expiration: { maxAgeSeconds: 2592000, maxEntries: 500 },
+              },
             },
           ],
         },

@@ -7,10 +7,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { exerciseGifUrl, useExercises, type Exercise } from "@/lib/exercises";
 
-const RESULT_LIMIT = 80;
+const PAGE_SIZE = 30;
 
 export function ExercisePicker({
   open,
@@ -23,22 +24,27 @@ export function ExercisePicker({
 }) {
   const { exercises, ready, error } = useExercises();
   const [query, setQuery] = useState("");
+  const [visible, setVisible] = useState(PAGE_SIZE);
   useEffect(() => {
-    if (open) setQuery("");
+    if (open) {
+      setQuery("");
+      setVisible(PAGE_SIZE);
+    }
   }, [open]);
+  useEffect(() => setVisible(PAGE_SIZE), [query]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = q
-      ? exercises.filter(
-          (e) =>
-            e.name.toLowerCase().includes(q) ||
-            e.bodyPart.toLowerCase().includes(q) ||
-            e.equipment.toLowerCase().includes(q),
-        )
-      : exercises;
-    return list.slice(0, RESULT_LIMIT);
+    if (!q) return exercises;
+    return exercises.filter(
+      (e) =>
+        e.name.toLowerCase().includes(q) ||
+        e.bodyPart.toLowerCase().includes(q) ||
+        e.equipment.toLowerCase().includes(q),
+    );
   }, [exercises, query]);
+  const shown = filtered.slice(0, visible);
+  const remaining = filtered.length - shown.length;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -68,20 +74,20 @@ export function ExercisePicker({
             <p className="p-4 text-sm text-muted-foreground">No exercises match.</p>
           )}
           <ul className="pb-2">
-            {filtered.map((e) => (
+            {shown.map((e) => (
               <li key={e.id}>
                 <button
                   type="button"
                   onClick={() => onSelect(e)}
                   className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-accent"
                 >
-                  <span className="relative grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-lg bg-primary/10 text-primary">
-                    <Dumbbell className="h-5 w-5" aria-hidden="true" />
+                  <span className="relative grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted">
+                    <Dumbbell className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
                     <img
                       src={exerciseGifUrl(e.id)}
                       alt=""
                       loading="lazy"
-                      className="absolute inset-0 h-full w-full object-cover"
+                      className="absolute inset-0 h-full w-full bg-muted object-cover"
                       onError={(ev) => {
                         ev.currentTarget.style.display = "none";
                       }}
@@ -97,6 +103,17 @@ export function ExercisePicker({
               </li>
             ))}
           </ul>
+          {ready && remaining > 0 && (
+            <div className="sticky bottom-0 bg-background/95 p-2 backdrop-blur">
+              <Button
+                variant="secondary"
+                className="h-10 w-full"
+                onClick={() => setVisible((v) => v + PAGE_SIZE)}
+              >
+                Load more ({remaining} remaining)
+              </Button>
+            </div>
+          )}
         </div>
       </DialogContent>
     </Dialog>
