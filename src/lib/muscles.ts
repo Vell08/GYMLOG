@@ -1,56 +1,92 @@
-export type MuscleGroup =
-  "chest" | "back" | "shoulders" | "arms" | "core" | "quads" | "hamstrings" | "glutes" | "calves";
+/**
+ * Maps exercise-library muscle names (CSV `target` and `secondaryMuscles`,
+ * falling back to `bodyPart`) to the six heatmap categories.
+ */
+export type MuscleCategory = "chest" | "back" | "legs" | "shoulders" | "arms" | "core";
 
-export const MUSCLE_GROUPS: { id: MuscleGroup; label: string }[] = [
-  { id: "chest", label: "Chest" },
-  { id: "back", label: "Back" },
-  { id: "shoulders", label: "Shoulders" },
-  { id: "arms", label: "Arms" },
-  { id: "core", label: "Core" },
-  { id: "quads", label: "Quads" },
-  { id: "hamstrings", label: "Hamstrings" },
-  { id: "glutes", label: "Glutes" },
-  { id: "calves", label: "Calves" },
-];
-
-/** CSV `target` values → heatmap regions. */
-const TARGET_MAP: Record<string, MuscleGroup[]> = {
+const NAME_MAP: Record<string, MuscleCategory[]> = {
+  // chest
   pectorals: ["chest"],
+  chest: ["chest"],
+  "upper chest": ["chest"],
+  serratus: ["chest", "core"],
+  "serratus anterior": ["chest", "core"],
+  // back
   lats: ["back"],
+  "latissimus dorsi": ["back"],
   traps: ["back"],
+  trapezius: ["back"],
   "upper back": ["back"],
-  "levator scapulae": ["back"],
-  "serratus anterior": ["back"],
+  rhomboids: ["back"],
+  "lower back": ["back"],
   spine: ["back"],
+  back: ["back"],
+  "levator scapulae": ["back"],
+  // shoulders
   delts: ["shoulders"],
+  deltoids: ["shoulders"],
+  shoulders: ["shoulders"],
+  "rear deltoids": ["shoulders"],
+  "rotator cuff": ["shoulders"],
+  // arms
   biceps: ["arms"],
+  brachialis: ["arms"],
   triceps: ["arms"],
   forearms: ["arms"],
+  forearm: ["arms"],
+  // core
   abs: ["core"],
-  quads: ["quads"],
-  hamstrings: ["hamstrings"],
-  glutes: ["glutes"],
-  calves: ["calves"],
-  abductors: ["quads", "hamstrings"],
-  adductors: ["quads", "hamstrings"],
+  abdominals: ["core"],
+  "lower abs": ["core"],
+  obliques: ["core"],
+  core: ["core"],
+  waist: ["core"],
+  // legs
+  quads: ["legs"],
+  quadriceps: ["legs"],
+  hamstrings: ["legs"],
+  glutes: ["legs"],
+  gluteal: ["legs"],
+  calves: ["legs"],
+  soleus: ["legs"],
+  shins: ["legs"],
+  abductors: ["legs"],
+  adductors: ["legs"],
+  "inner thighs": ["legs"],
+  "hip flexors": ["legs"],
+  groin: ["legs"],
 };
 
-/** CSV `bodyPart` fallback when `target` is missing or unmapped. */
-const BODYPART_MAP: Record<string, MuscleGroup[]> = {
+/** CSV `bodyPart` fallback when neither `target` nor secondaries map. */
+const BODYPART_MAP: Record<string, MuscleCategory[]> = {
   chest: ["chest"],
   back: ["back"],
   shoulders: ["shoulders"],
   waist: ["core"],
   "upper arms": ["arms"],
   "lower arms": ["arms"],
-  "upper legs": ["quads", "hamstrings"],
-  "lower legs": ["calves"],
+  "upper legs": ["legs"],
+  "lower legs": ["legs"],
 };
 
-export function muscleGroupsFor(exercise?: { target?: string; bodyPart?: string }): MuscleGroup[] {
+function lookup(name: string): MuscleCategory[] {
+  return NAME_MAP[name.trim().toLowerCase()] ?? [];
+}
+
+export function musclesFor(exercise?: {
+  target?: string;
+  bodyPart?: string;
+  secondaryMuscles?: string[];
+}): MuscleCategory[] {
   if (!exercise) return [];
-  const target = exercise.target?.trim().toLowerCase() ?? "";
-  if (target && TARGET_MAP[target]) return TARGET_MAP[target];
-  const bodyPart = exercise.bodyPart?.trim().toLowerCase() ?? "";
-  return BODYPART_MAP[bodyPart] ?? [];
+  const muscles = new Set<MuscleCategory>();
+  for (const m of lookup(exercise.target ?? "")) muscles.add(m);
+  for (const s of exercise.secondaryMuscles ?? []) {
+    for (const m of lookup(s)) muscles.add(m);
+  }
+  if (muscles.size === 0) {
+    for (const m of BODYPART_MAP[exercise.bodyPart?.trim().toLowerCase() ?? ""] ?? [])
+      muscles.add(m);
+  }
+  return [...muscles];
 }

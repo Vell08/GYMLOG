@@ -7,10 +7,11 @@ export interface Exercise {
   bodyPart: string;
   equipment: string;
   target: string;
+  secondaryMuscles: string[];
 }
 
 const CSV_URL = "https://raw.githubusercontent.com/omercotkd/exercises-gifs/main/exercises.csv";
-const CACHE_KEY = "gymlog:exercise-library:v2";
+const CACHE_KEY = "gymlog:exercise-library:v3";
 const GIF_BASE = "https://raw.githubusercontent.com/omercotkd/exercises-gifs/main/assets";
 
 export const exerciseGifUrl = (id: string) => `${GIF_BASE}/${id}.gif`;
@@ -23,6 +24,9 @@ function parseCsv(text: string): Exercise[] {
     header: true,
     skipEmptyLines: true,
   });
+  const secondaryKeys = Object.keys(result.meta.fields ?? {}).filter((k) =>
+    k.startsWith("secondaryMuscles/"),
+  );
   return result.data
     .map((row) => ({
       id: (row["id"] ?? "").trim(),
@@ -30,6 +34,7 @@ function parseCsv(text: string): Exercise[] {
       bodyPart: (row["bodyPart"] ?? "").trim(),
       equipment: (row["equipment"] ?? "").trim(),
       target: (row["target"] ?? "").trim(),
+      secondaryMuscles: secondaryKeys.map((k) => (row[k] ?? "").trim()).filter((v) => v !== ""),
     }))
     .filter((e) => e.id !== "" && e.name !== "");
 }
