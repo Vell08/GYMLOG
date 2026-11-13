@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Plus } from "lucide-react";
+import { Activity, ChevronRight, Dumbbell, Flame, HeartPulse, Plus, Zap } from "lucide-react";
 import { ActiveWorkout } from "@/components/ActiveWorkout";
 import { PageHeader, Panel } from "@/components/BottomNav";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { useCustomDays, useSessions } from "@/hooks/use-gymlog";
 import { newCustomDay, saveCustomDays } from "@/lib/routines";
+
+const DAY_ICONS = [Dumbbell, Activity, Flame, Zap, HeartPulse] as const;
 
 export const Route = createFileRoute("/workout/")({
   head: () => ({
@@ -54,29 +56,39 @@ function WorkoutPage() {
           </p>
         </Panel>
       ) : (
-        <div className="grid grid-cols-2 gap-3">
-          {customDays.map((d) => (
-            <Button
-              key={d.id}
-              variant="secondary"
-              onClick={() => navigate({ to: "/workout/$dayId", params: { dayId: d.id } })}
-              className="h-20 flex-col gap-1 rounded-xl border bg-card"
-            >
-              <span className="truncate text-base font-bold">{d.title}</span>
-              <span className="num text-xs font-normal text-muted-foreground">
-                {d.exercises.length} exercise{d.exercises.length === 1 ? "" : "s"}
-              </span>
-            </Button>
-          ))}
+        <div className="space-y-3">
+          {customDays.map((d, i) => {
+            const Icon = DAY_ICONS[i % DAY_ICONS.length] ?? Dumbbell;
+            const count = d.exercises.length;
+            return (
+              <button
+                key={d.id}
+                type="button"
+                onClick={() => navigate({ to: "/workout/$dayId", params: { dayId: d.id } })}
+                className="group flex w-full items-center gap-3 rounded-xl border border-white/10 bg-[#18181b] px-4 py-3.5 text-left transition-all duration-200 hover:scale-[1.01] hover:border-[#a3e635]/60 hover:bg-[#a3e635]/5 hover:shadow-lg hover:shadow-black/40"
+              >
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/5 text-[#a3e635] transition-colors group-hover:bg-[#a3e635]/15">
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-bold text-white">{d.title}</span>
+                  <span className="num text-xs text-muted-foreground">
+                    {count} exercise{count === 1 ? "" : "s"}
+                  </span>
+                </span>
+                <ChevronRight className="h-5 w-5 shrink-0 text-zinc-500 transition-all group-hover:translate-x-0.5 group-hover:text-[#a3e635]" />
+              </button>
+            );
+          })}
         </div>
       )}
-      <Button
-        variant="outline"
+      <button
+        type="button"
         onClick={() => setCreating(true)}
-        className="mt-4 h-12 w-full rounded-lg border border-dashed font-semibold"
+        className="mt-4 flex h-14 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-white/20 text-sm font-semibold text-muted-foreground transition-colors hover:border-[#a3e635]/60 hover:text-[#a3e635]"
       >
-        <Plus /> New Day
-      </Button>
+        <Plus className="h-4 w-4" /> New Day
+      </button>
 
       <CreateDayDialog
         open={creating}
