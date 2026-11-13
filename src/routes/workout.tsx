@@ -7,7 +7,13 @@ import { Button } from "@/components/ui/button";
 import { useSessions } from "@/hooks/use-gymlog";
 import { db, type Session, type SetLog } from "@/lib/db";
 import { emptySet, newSession, updateSessionSet } from "@/lib/workout";
-import { PROGRAM, getDay, todaysWorkout, type DayKey } from "@/lib/program";
+import {
+  PROGRAM,
+  exerciseImageUrl,
+  getDay,
+  todaysWorkout,
+  type DayKey,
+} from "@/lib/program";
 
 export const Route = createFileRoute("/workout")({
   head: () => ({
@@ -56,12 +62,17 @@ function WorkoutPage() {
         <p className="text-lg font-bold">{day.title}</p>
         <ul className="mt-3 divide-y">
           {day.exercises.map((e) => (
-            <li key={e.name} className="flex justify-between py-2 text-sm">
-              <span>
+            <li key={e.name} className="flex items-center gap-3 py-2 text-sm">
+              <ExerciseImage
+                src={e.imageUrl}
+                name={e.name}
+                className="h-12 w-12 shrink-0 rounded-lg"
+              />
+              <span className="min-w-0 flex-1">
                 {e.name}
                 {e.alt && <span className="text-muted-foreground"> / {e.alt}</span>}
               </span>
-              <span className="num text-muted-foreground">
+              <span className="num shrink-0 text-muted-foreground">
                 {e.sets} sets{e.reps !== "—" && ` × ${e.reps}`}
               </span>
             </li>
@@ -156,6 +167,11 @@ function ActiveWorkout({ session, history }: { session: Session; history: Sessio
         const prev = previous.get(ex.name);
         return (
           <Panel key={ei}>
+            <ExerciseImage
+              src={exerciseImageUrl(ex)}
+              name={ex.name}
+              className="mb-3 aspect-video w-full rounded-xl"
+            />
             <div className="flex items-start justify-between gap-2">
               <div>
                 <p className="font-bold">{ex.name}</p>
@@ -222,6 +238,27 @@ function ActiveWorkout({ session, history }: { session: Session; history: Sessio
         />
       )}
     </div>
+  );
+}
+
+function ExerciseImage({
+  src,
+  name,
+  className,
+}: {
+  src: string | undefined;
+  name: string;
+  className: string;
+}) {
+  if (!src) return null;
+  return (
+    <img
+      src={src}
+      alt={`${name} demonstration`}
+      loading="lazy"
+      decoding="async"
+      className={`bg-muted object-cover ${className}`}
+    />
   );
 }
 

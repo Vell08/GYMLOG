@@ -11,6 +11,7 @@ export interface ExerciseLog {
   name: string;
   planned: string; // e.g. "3 × 8–12"
   alt?: string | undefined;
+  imageUrl?: string | undefined;
   sets: SetLog[];
 }
 export interface Session {

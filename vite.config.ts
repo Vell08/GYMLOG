@@ -14,6 +14,9 @@ export default defineConfig({
     server: { entry: "server" },
   },
   vite: {
+    server: {
+      allowedHosts: ["workspace-gpk0k5hg.v0.build", "sb-4zz2956i5uh3.vercel.run"],
+    },
     plugins: [
       VitePWA({
         strategies: "generateSW",
