@@ -49,11 +49,41 @@ function WorkoutPage() {
     <div>
       <PageHeader eyebrow="Workout" title="Choose a day" />
       {customDays.length === 0 ? (
-        <Panel>
-          <p className="font-bold">No days yet</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Create your first custom day and build a routine from 1300+ exercises.
-          </p>
+        <Panel className="border-dashed border-white/15">
+          <div className="flex items-center gap-3">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#a3e635]/15 text-[#a3e635]">
+              <Dumbbell className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div>
+              <p className="font-bold">No days yet</p>
+              <p className="text-sm text-muted-foreground">Build your first routine in 3 steps:</p>
+            </div>
+          </div>
+          <ol className="mt-4 space-y-2.5 text-sm">
+            <li className="flex gap-3">
+              <span className="num grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white/10 text-xs font-bold text-[#a3e635]">
+                1
+              </span>
+              <span>
+                Tap <strong className="text-[#a3e635]">+ New Day</strong> below.
+              </span>
+            </li>
+            <li className="flex gap-3">
+              <span className="num grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white/10 text-xs font-bold text-[#a3e635]">
+                2
+              </span>
+              <span>Name your day (e.g. "Monday" or "Push").</span>
+            </li>
+            <li className="flex gap-3">
+              <span className="num grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white/10 text-xs font-bold text-[#a3e635]">
+                3
+              </span>
+              <span>
+                Tap <strong className="text-[#a3e635]">+ Add Exercise</strong> to search 1300+
+                exercises with GIFs.
+              </span>
+            </li>
+          </ol>
         </Panel>
       ) : (
         <div className="space-y-3">
@@ -85,9 +115,9 @@ function WorkoutPage() {
       <button
         type="button"
         onClick={() => setCreating(true)}
-        className="mt-4 flex h-14 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-white/20 text-sm font-semibold text-muted-foreground transition-colors hover:border-[#a3e635]/60 hover:text-[#a3e635]"
+        className="mt-4 flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-[#a3e635] text-base font-bold text-zinc-950 shadow-lg shadow-[#a3e635]/20 transition-all hover:bg-[#a3e635]/90 hover:shadow-[#a3e635]/30 active:scale-[0.99]"
       >
-        <Plus className="h-4 w-4" /> New Day
+        <Plus className="h-5 w-5" strokeWidth={2.5} /> New Day
       </button>
 
       <CreateDayDialog

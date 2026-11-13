@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, Plus, Trash2, X } from "lucide-react";
+import { ArrowLeft, MousePointerClick, Plus, Trash2, X } from "lucide-react";
 import { ActiveWorkout, ExerciseIcon } from "@/components/ActiveWorkout";
 import { ExercisePicker } from "@/components/ExercisePicker";
 import { PageHeader, Panel } from "@/components/BottomNav";
@@ -35,6 +35,13 @@ function DayDetailPage() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [flashIndex, setFlashIndex] = useState<number | null>(null);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [tipDismissed, setTipDismissed] = useState(false);
+  const day = customDays.find((d) => d.id === dayId);
+  const showTip =
+    !tipDismissed && (day?.exercises.length ?? 0) > 0 && !localStorage.getItem("gymlog:tip-start");
+  useEffect(() => {
+    if (showTip) localStorage.setItem("gymlog:tip-start", "1");
+  }, [showTip]);
   useEffect(
     () => () => {
       if (flashTimer.current) clearTimeout(flashTimer.current);
@@ -47,7 +54,6 @@ function DayDetailPage() {
   if (active)
     return <ActiveWorkout session={active} history={sessions.filter((s) => s.finishedAt)} />;
 
-  const day = customDays.find((d) => d.id === dayId);
   if (!day)
     return (
       <div>
@@ -151,6 +157,12 @@ function DayDetailPage() {
               </li>
             ))}
           </ul>
+        )}
+        {showTip && (
+          <p className="mt-4 flex items-center gap-2 rounded-lg border border-[#a3e635]/30 bg-[#a3e635]/10 px-3 py-2 text-xs text-[#a3e635]">
+            <MousePointerClick className="h-4 w-4 shrink-0" aria-hidden="true" />
+            Tip: tap "Start workout" when you're ready to log your sets.
+          </p>
         )}
         <div className="mt-4 grid grid-cols-2 gap-3">
           <Button variant="secondary" className="h-12" onClick={() => setPickerOpen(true)}>
