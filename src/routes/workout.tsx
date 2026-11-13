@@ -166,11 +166,11 @@ function ActiveWorkout({ session, history }: { session: Session; history: Sessio
       {current.exercises.map((ex, ei) => {
         const prev = previous.get(ex.name);
         return (
-          <Panel key={ei}>
+          <Panel key={ei} className="overflow-hidden">
             <ExerciseImage
               src={exerciseImageUrl(ex)}
               name={ex.name}
-              className="mb-3 aspect-video w-full rounded-xl"
+              className="-mx-4 -mt-4 mb-4 block h-44 w-[calc(100%+2rem)] max-w-none rounded-b-none rounded-t-xl border-b sm:h-56"
             />
             <div className="flex items-start justify-between gap-2">
               <div>

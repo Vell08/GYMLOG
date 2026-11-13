@@ -17,7 +17,12 @@ export interface WorkoutDay {
 }
 
 export const PLACEHOLDER_EXERCISE_GIF =
-  "https://media.giphy.com/media/v1.Y2lkPTc5MGR4NzZ4Z3R4Z3R4Z3R4Z3R4Z3R4Z3R4Z3R4JmVwPXYxX2ludGVybmFsX2dpZl9ieV9pZCZjdD1n/3o7TKr7Vz0Q2rC9q5W/giphy.gif";
+  "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=800&auto=format&fit=crop";
+
+const CHEST_PRESS_GIF =
+  "https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExbG52Z2F5eW9xZ3R4Z3R4Z3R4Z3R4Z3R4Z3R4Z3R4JmVwPXYxX2ludGVybmFsX2dpZl9ieV9pZCZjdD1n/l0HlvtIPzPdt2usKs/giphy.gif";
+// The v1.* tracking path for this GIF returns 404; the canonical path serves it.
+const LAT_PULLDOWN_GIF = "https://media.giphy.com/media/3o7TKr7Vz0Q2rC9q5W/giphy.gif";
 
 export const PROGRAM: WorkoutDay[] = [
   {
@@ -26,8 +31,8 @@ export const PROGRAM: WorkoutDay[] = [
     label: "Monday",
     title: "Chest & Back A",
     exercises: [
-      { name: "Chest Press Machine", sets: 4, reps: "8–12", imageUrl: PLACEHOLDER_EXERCISE_GIF },
-      { name: "Lat Pulldown", sets: 4, reps: "8–12", imageUrl: PLACEHOLDER_EXERCISE_GIF },
+      { name: "Chest Press Machine", sets: 4, reps: "8–12", imageUrl: CHEST_PRESS_GIF },
+      { name: "Lat Pulldown", sets: 4, reps: "8–12", imageUrl: LAT_PULLDOWN_GIF },
       { name: "Seated Row", sets: 3, reps: "—", imageUrl: PLACEHOLDER_EXERCISE_GIF },
       { name: "Chest Fly", sets: 3, reps: "—", imageUrl: PLACEHOLDER_EXERCISE_GIF },
       { name: "Lateral Raise", sets: 3, reps: "—", imageUrl: PLACEHOLDER_EXERCISE_GIF },
@@ -57,7 +62,7 @@ export const PROGRAM: WorkoutDay[] = [
       { name: "Chest Fly", sets: 3, reps: "—", imageUrl: PLACEHOLDER_EXERCISE_GIF },
       { name: "Seated Row", sets: 4, reps: "—", imageUrl: PLACEHOLDER_EXERCISE_GIF },
       { name: "Shoulder Press", sets: 4, reps: "—", imageUrl: PLACEHOLDER_EXERCISE_GIF },
-      { name: "Lat Pulldown", sets: 3, reps: "—", imageUrl: PLACEHOLDER_EXERCISE_GIF },
+      { name: "Lat Pulldown", sets: 3, reps: "—", imageUrl: LAT_PULLDOWN_GIF },
       { name: "Lateral Raise", sets: 4, reps: "—", imageUrl: PLACEHOLDER_EXERCISE_GIF },
       { name: "Rope Triceps Pushdown", sets: 2, reps: "—", imageUrl: PLACEHOLDER_EXERCISE_GIF },
       { name: "Rope Hammer Curl", sets: 2, reps: "—", imageUrl: PLACEHOLDER_EXERCISE_GIF },
