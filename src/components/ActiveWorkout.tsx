@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Check, Dumbbell, Plus, Repeat, Trash2, X } from "lucide-react";
-import { PageHeader, Panel } from "@/components/BottomNav";
+import { PageHeader } from "@/components/BottomNav";
 import { ExercisePicker } from "@/components/ExercisePicker";
 import { RestTimer } from "@/components/RestTimer";
 import {
@@ -128,62 +128,62 @@ export function ActiveWorkout({ session, history }: { session: Session; history:
       {current.exercises.map((ex, ei) => {
         const prev = previous.get(ex.name);
         return (
-          <Panel key={ei}>
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-3">
-                <ExerciseIcon src={gifFor(ex.name, ex.exerciseId)} />
-                <div className="min-w-0">
-                  <p className="truncate text-base font-bold tracking-tight">{ex.name}</p>
-                  <p className="num text-xs text-muted-foreground">{ex.planned}</p>
-                </div>
-              </div>
-              <div className="flex shrink-0 items-center gap-1.5">
+          <section key={ei} className="relative rounded-xl border bg-card p-5">
+            <Button
+              variant="ghost"
+              aria-label={`Remove ${ex.name}`}
+              onClick={() => removeExercise(ei)}
+              className="absolute right-4 top-4 grid h-9 w-9 place-items-center rounded-md text-muted-foreground hover:text-destructive"
+            >
+              <X className="h-4 w-4" />
+            </Button>
+            <div className="flex items-center gap-5 pr-10">
+              <ExerciseIcon large src={gifFor(ex.name, ex.exerciseId)} />
+              <div className="min-w-0 flex-1">
+                <h3 className="truncate text-2xl font-extrabold text-white">
+                  {toTitleCase(ex.name)}
+                </h3>
+                <p className="num mt-1 text-sm text-zinc-400">{ex.planned}</p>
+                <p className="num mt-1 truncate text-xs text-zinc-500">
+                  Last:{" "}
+                  {prev
+                    ? prev.map((s) => `${s.weight ?? "–"}×${s.reps ?? "–"}`).join("  ")
+                    : "no previous data"}
+                </p>
                 {ex.alt && (
                   <Button
                     variant="outline"
                     onClick={() => swap(ei)}
-                    className="flex h-9 items-center gap-1 rounded-md border px-2 text-xs text-muted-foreground"
+                    className="mt-2 flex h-8 items-center gap-1 rounded-md border px-2 text-xs text-muted-foreground"
                   >
-                    <Repeat className="h-3.5 w-3.5" /> {ex.alt.replace(" Machine", "")}
+                    <Repeat className="h-3.5 w-3.5" /> or {ex.alt.replace(" Machine", "")}
                   </Button>
                 )}
-                <Button
-                  variant="ghost"
-                  aria-label={`Remove ${ex.name}`}
-                  onClick={() => removeExercise(ei)}
-                  className="grid h-9 w-9 place-items-center rounded-md text-muted-foreground hover:text-destructive"
-                >
-                  <X className="h-4 w-4" />
-                </Button>
               </div>
             </div>
-            <p className="num mt-2 text-xs text-muted-foreground">
-              Last:{" "}
-              {prev
-                ? prev.map((s) => `${s.weight ?? "–"}×${s.reps ?? "–"}`).join("  ")
-                : "no previous data"}
-            </p>
-            <div className="mt-3 grid grid-cols-[1rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.75fr)_3rem_2.25rem] items-center gap-2">
-              <span />
-              <span className="eyebrow text-center">kg</span>
-              <span className="eyebrow text-center">reps</span>
-              <span className="eyebrow text-center">rir</span>
-              <span />
-              <span />
-              {ex.sets.map((s, si) => (
-                <SetRow
-                  key={si}
-                  index={si}
-                  set={s}
-                  onChange={(p) => updateSet(ei, si, p)}
-                  onDelete={() => removeSet(ei, si)}
-                />
-              ))}
+            <div className="mt-4 border-t border-zinc-800 pt-4">
+              <div className="grid grid-cols-[1rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.75fr)_3rem_2.25rem] items-center gap-2">
+                <span />
+                <span className="eyebrow text-center">kg</span>
+                <span className="eyebrow text-center">reps</span>
+                <span className="eyebrow text-center">rir</span>
+                <span />
+                <span />
+                {ex.sets.map((s, si) => (
+                  <SetRow
+                    key={si}
+                    index={si}
+                    set={s}
+                    onChange={(p) => updateSet(ei, si, p)}
+                    onDelete={() => removeSet(ei, si)}
+                  />
+                ))}
+              </div>
+              <Button variant="outline" className="mt-4 h-11 w-full" onClick={() => addSet(ei)}>
+                <Plus /> Add Set
+              </Button>
             </div>
-            <Button variant="outline" className="mt-3 h-12 w-full" onClick={() => addSet(ei)}>
-              <Plus /> Add Set
-            </Button>
-          </Panel>
+          </section>
         );
       })}
 
@@ -251,10 +251,25 @@ export function ActiveWorkout({ session, history }: { session: Session; history:
   );
 }
 
-export function ExerciseIcon({ src }: { src?: string | undefined }) {
+const toTitleCase = (s: string) =>
+  s.replace(/\w\S*/g, (w) => w[0]!.toUpperCase() + w.slice(1).toLowerCase());
+
+export function ExerciseIcon({
+  src,
+  large = false,
+}: {
+  src?: string | undefined;
+  large?: boolean;
+}) {
   return (
-    <span className="relative grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-lg bg-primary/10 text-primary">
-      <Dumbbell className="h-5 w-5" aria-hidden="true" />
+    <span
+      className={`relative grid shrink-0 place-items-center overflow-hidden ${
+        large
+          ? "h-24 w-24 rounded-2xl border border-zinc-700 bg-zinc-800 text-zinc-400"
+          : "h-10 w-10 rounded-lg bg-primary/10 text-primary"
+      }`}
+    >
+      <Dumbbell className={large ? "h-9 w-9" : "h-5 w-5"} aria-hidden="true" />
       {src && (
         <img
           src={src}
