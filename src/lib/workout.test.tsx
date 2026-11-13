@@ -2,59 +2,50 @@ import "fake-indexeddb/auto";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { db, sessionVolume } from "./db";
-import { getDay } from "./program";
-import { newSession, remainingSeconds, updateSessionSet, weeklyVolumes } from "./workout";
+import { newCustomSession, remainingSeconds, updateSessionSet, weeklyVolumes } from "./workout";
+import type { CustomDay } from "./routines";
 import { RestTimer } from "@/components/RestTimer";
-import { Route } from "@/routes/workout";
+import { Route } from "@/routes/workout/index";
 
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: unknown) => ({ options }),
   useNavigate: () => vi.fn(),
 }));
 
+vi.mock("@/lib/exercises", () => ({
+  exerciseGifUrl: (id: string) => `gif:${id}`,
+  useExercises: () => ({ exercises: [], ready: true, error: false }),
+  useExerciseGif: () => () => undefined,
+}));
+
+const testDay: CustomDay = {
+  id: "test-day",
+  title: "Test Day",
+  exercises: [{ name: "Bench Press", exerciseId: "0001", sets: 4, reps: "8–12" }],
+};
+const testSession = () => newCustomSession(testDay);
+
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
 });
 
-describe("Toji program", () => {
-  it("uses the exact Monday exercises and set counts", () => {
-    expect(getDay("mon").exercises.map((e) => [e.name, e.sets, e.reps])).toEqual([
-      ["Chest Press Machine", 4, "8–12"],
-      ["Lat Pulldown", 4, "8–12"],
-      ["Seated Row", 3, "—"],
-      ["Chest Fly", 3, "—"],
-      ["Lateral Raise", 3, "—"],
-      ["Back Extension", 3, "—"],
-    ]);
-  });
-  it("uses the exact Wednesday exercises and set counts", () => {
-    expect(getDay("wed").exercises.map((e) => [e.name, e.sets, e.reps])).toEqual([
-      ["Leg Press", 4, "10–15"],
-      ["Leg Extension", 3, "—"],
-      ["Prone Leg Curl", 3, "—"],
-      ["Abdominal Crunch", 4, "—"],
-      ["Torso Rotation", 3, "—"],
-      ["Cable Biceps Curl", 2, "—"],
-    ]);
-  });
-  it("uses the exact Friday exercises and set counts", () => {
-    expect(getDay("fri").exercises.map((e) => [e.name, e.sets])).toEqual([
-      ["Chest Fly", 3],
-      ["Seated Row", 4],
-      ["Shoulder Press", 4],
-      ["Lat Pulldown", 3],
-      ["Lateral Raise", 4],
-      ["Rope Triceps Pushdown", 2],
-      ["Rope Hammer Curl", 2],
-    ]);
+describe("Custom sessions", () => {
+  it("builds a session from a custom day", () => {
+    const session = testSession();
+    expect(session.day).toBe("custom:test-day");
+    expect(session.title).toBe("Custom — Test Day");
+    expect(session.exercises).toHaveLength(1);
+    expect(session.exercises[0]?.name).toBe("Bench Press");
+    expect(session.exercises[0]?.sets).toHaveLength(4);
+    expect(session.exercises[0]?.exerciseId).toBe("0001");
   });
 });
 
 describe("Workout persistence and volume", () => {
   it("saves completion synchronously to LocalStorage and durably to IndexedDB", async () => {
     const session = updateSessionSet(
-      newSession("mon"),
+      testSession(),
       0,
       0,
       { weight: 50, reps: 8, done: true },
@@ -70,7 +61,7 @@ describe("Workout persistence and volume", () => {
     expect(localStorage.getItem(`gymlog:session:${session.id}`)).toBeNull();
   });
   it("starts exactly 90 seconds on every completed set and preserves the deadline on other edits", () => {
-    const session = updateSessionSet(newSession("mon"), 0, 0, { done: true }, 1000);
+    const session = updateSessionSet(testSession(), 0, 0, { done: true }, 1000);
     expect(session.restTimer).toEqual({ endAt: 91000, seconds: 90 });
     expect(updateSessionSet(session, 0, 0, { reps: 8 }, 2000).restTimer).toEqual(session.restTimer);
     expect(updateSessionSet(session, 0, 1, { done: true }, 3000).restTimer?.endAt).toBe(93000);
@@ -78,7 +69,7 @@ describe("Workout persistence and volume", () => {
     expect(remainingSeconds(91000, 92000)).toBe(0);
   });
   it("totals completed Weight × Reps only", () => {
-    let session = updateSessionSet(newSession("mon"), 0, 0, { weight: 50, reps: 8, done: true });
+    let session = updateSessionSet(testSession(), 0, 0, { weight: 50, reps: 8, done: true });
     session = updateSessionSet(session, 0, 1, { weight: 50, reps: 12, done: true });
     session = updateSessionSet(session, 0, 2, { weight: 100, reps: 10 });
     expect(sessionVolume(session)).toBe(1000);
@@ -87,7 +78,7 @@ describe("Workout persistence and volume", () => {
     ).toBe(1000);
   });
   it("groups completed sessions into Monday-based weeks and excludes active sessions", () => {
-    const base = updateSessionSet(newSession("mon"), 0, 0, { weight: 50, reps: 8, done: true });
+    const base = updateSessionSet(testSession(), 0, 0, { weight: 50, reps: 8, done: true });
     const first = new Date(2026, 10, 9, 12).getTime();
     const next = new Date(2026, 10, 16, 12).getTime();
     const result = weeklyVolumes([
@@ -104,7 +95,7 @@ describe("Workout persistence and volume", () => {
   it("supports extra sets, rapid input edits, and remounting with a running timer", async () => {
     const Component = Route.options.component;
     if (!Component) throw new Error("Workout component missing");
-    const session = newSession("mon");
+    const session = testSession();
     await db.putSession(session);
     render(<Component />);
     const add = (await screen.findAllByRole("button", { name: "Add Set" }))[0];

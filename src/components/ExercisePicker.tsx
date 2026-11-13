@@ -1,0 +1,104 @@
+import { useEffect, useMemo, useState } from "react";
+import { Dumbbell } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { exerciseGifUrl, useExercises, type Exercise } from "@/lib/exercises";
+
+const RESULT_LIMIT = 80;
+
+export function ExercisePicker({
+  open,
+  onOpenChange,
+  onSelect,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSelect: (exercise: Exercise) => void;
+}) {
+  const { exercises, ready, error } = useExercises();
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    if (open) setQuery("");
+  }, [open]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const list = q
+      ? exercises.filter(
+          (e) =>
+            e.name.toLowerCase().includes(q) ||
+            e.bodyPart.toLowerCase().includes(q) ||
+            e.equipment.toLowerCase().includes(q),
+        )
+      : exercises;
+    return list.slice(0, RESULT_LIMIT);
+  }, [exercises, query]);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="flex max-h-[80vh] flex-col overflow-hidden">
+        <DialogHeader>
+          <DialogTitle>Add exercise</DialogTitle>
+          <DialogDescription>
+            Search the exercise library{ready ? ` (${exercises.length} exercises)` : ""}.
+          </DialogDescription>
+        </DialogHeader>
+        <Input
+          autoFocus
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search by name, body part or equipment…"
+        />
+        <div className="mt-3 max-h-[80vh] min-h-0 flex-1 overflow-y-auto">
+          {!ready && !error && (
+            <p className="p-4 text-sm text-muted-foreground">Loading exercise library…</p>
+          )}
+          {error && (
+            <p className="p-4 text-sm text-muted-foreground">
+              Could not load the exercise library. Check your connection and try again.
+            </p>
+          )}
+          {ready && filtered.length === 0 && (
+            <p className="p-4 text-sm text-muted-foreground">No exercises match.</p>
+          )}
+          <ul className="pb-2">
+            {filtered.map((e) => (
+              <li key={e.id}>
+                <button
+                  type="button"
+                  onClick={() => onSelect(e)}
+                  className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-accent"
+                >
+                  <span className="relative grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-lg bg-primary/10 text-primary">
+                    <Dumbbell className="h-5 w-5" aria-hidden="true" />
+                    <img
+                      src={exerciseGifUrl(e.id)}
+                      alt=""
+                      loading="lazy"
+                      className="absolute inset-0 h-full w-full object-cover"
+                      onError={(ev) => {
+                        ev.currentTarget.style.display = "none";
+                      }}
+                    />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold">{e.name}</span>
+                    <span className="block truncate text-xs capitalize text-muted-foreground">
+                      {[e.bodyPart, e.equipment].filter(Boolean).join(" · ")}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

@@ -15,7 +15,7 @@ export interface ExerciseLog {
 }
 export interface Session {
   id: string;
-  day: string; // program DayKey ("mon"|"wed"|"fri") or "custom:<id>"
+  day: string; // custom day reference, e.g. "custom:<id>"
   title: string;
   startedAt: number;
   finishedAt: number | null; // null = unfinished/active
