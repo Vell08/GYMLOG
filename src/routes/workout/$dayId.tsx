@@ -185,13 +185,15 @@ function DayDetailPage() {
       <ExercisePicker
         open={pickerOpen}
         onOpenChange={setPickerOpen}
-        onSelect={(e) => {
+        onSelect={(e, cfg) => {
           const index = day.exercises.length;
           patchDay((d) => ({
             ...d,
-            exercises: [...d.exercises, { name: e.name, exerciseId: e.id, sets: 3, reps: "—" }],
+            exercises: [
+              ...d.exercises,
+              { name: e.name, exerciseId: e.id, sets: cfg.sets, reps: cfg.reps },
+            ],
           }));
-          setPickerOpen(false);
           toast.success(`${e.name} added to ${day.title}`, {
             style: { borderColor: "#a3e635" },
           });

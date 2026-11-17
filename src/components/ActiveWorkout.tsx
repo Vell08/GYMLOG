@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Check, Dumbbell, Plus, Repeat, Trash2, X } from "lucide-react";
 import { PageHeader } from "@/components/BottomNav";
-import { ExercisePicker } from "@/components/ExercisePicker";
+import { ExercisePicker, type ExerciseConfig } from "@/components/ExercisePicker";
 import { RestTimer } from "@/components/RestTimer";
 import {
   AlertDialog,
@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { db, type ExerciseLog, type Session, type SetLog } from "@/lib/db";
-import { useExerciseGif } from "@/lib/exercises";
+import { useExerciseGif, type Exercise } from "@/lib/exercises";
 import { useRestSeconds } from "@/hooks/use-gymlog";
 import { emptySet, updateSessionSet } from "@/lib/workout";
 
@@ -86,13 +86,13 @@ export function ActiveWorkout({ session, history }: { session: Session; history:
       exercises: next.exercises.filter((_, i) => i !== ei),
     });
   };
-  const addExercise = (exercise: { name: string; id: string }) => {
+  const addExercise = (exercise: Exercise, cfg: ExerciseConfig) => {
     const next = latest.current;
     const log: ExerciseLog = {
       name: exercise.name,
-      planned: "3 × —",
+      planned: `${cfg.sets} × ${cfg.reps}`,
       exerciseId: exercise.id,
-      sets: Array.from({ length: 3 }, emptySet),
+      sets: Array.from({ length: cfg.sets }, emptySet),
     };
     void persist({ ...next, exercises: [...next.exercises, log] });
   };
@@ -212,10 +212,7 @@ export function ActiveWorkout({ session, history }: { session: Session; history:
       <ExercisePicker
         open={pickerOpen}
         onOpenChange={setPickerOpen}
-        onSelect={(e) => {
-          addExercise(e);
-          setPickerOpen(false);
-        }}
+        onSelect={(e, cfg) => addExercise(e, cfg)}
       />
 
       <AlertDialog open={finishOpen} onOpenChange={setFinishOpen}>
