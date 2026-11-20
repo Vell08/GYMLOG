@@ -29,10 +29,16 @@ const loadJournal = () =>
       ),
     );
 const loadRest = () => db.getKV<number>("restSeconds").then((v) => v ?? 90);
+const loadRestExercise = () => db.getKV<number>("restExerciseSeconds").then((v) => v ?? 180);
+const loadWeightUnit = () =>
+  db.getKV<string>("weightUnit").then((v) => (v === "lbs" ? "lbs" : "kg"));
 
 export const useSessions = () => useStore<Session[]>(loadSessions, []);
 export const useJournal = () => useStore<JournalEntry[]>(loadJournal, []);
 export const useRestSeconds = () => useStore<number>(loadRest, 90);
+export const useRestExerciseSeconds = () => useStore<number>(loadRestExercise, 180);
+export type WeightUnit = "kg" | "lbs";
+export const useWeightUnit = () => useStore<WeightUnit>(loadWeightUnit, "kg");
 
 import type { BodyGoals, BodyRecord } from "@/lib/body";
 import { loadCustomDays, type CustomDay } from "@/lib/routines";

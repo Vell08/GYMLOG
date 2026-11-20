@@ -2,6 +2,10 @@ import { validateBodyBackup, type BodyRecord, type BodyGoals } from "./body";
 
 export interface SetLog {
   weight: number | null;
+  /** Raw non-numeric entry snapshot, e.g. "Lvl 12". When set, weight is null. */
+  weightText?: string | null;
+  /** Unit in effect when a numeric weight was entered. Absent = kg (legacy data). */
+  unit?: "kg" | "lbs";
   reps: number | null;
   rir: number | null;
   done: boolean;
@@ -127,10 +131,21 @@ export const db = {
     emit();
   },
   async exportAll() {
-    const [sessions, journal, restSeconds, body, heightCm, bodyGoals] = await Promise.all([
+    const [
+      sessions,
+      journal,
+      restSeconds,
+      restExerciseSeconds,
+      weightUnit,
+      body,
+      heightCm,
+      bodyGoals,
+    ] = await Promise.all([
       this.allSessions(),
       this.allJournal(),
       this.getKV<number>("restSeconds"),
+      this.getKV<number>("restExerciseSeconds"),
+      this.getKV<string>("weightUnit"),
       this.allBody(),
       this.getKV<number>("heightCm"),
       this.getKV<BodyGoals>("bodyGoals"),
@@ -142,7 +157,7 @@ export const db = {
       sessions,
       journal,
       body,
-      settings: { restSeconds, heightCm, bodyGoals },
+      settings: { restSeconds, restExerciseSeconds, weightUnit, heightCm, bodyGoals },
     };
   },
   async importAll(data: unknown) {
@@ -151,7 +166,13 @@ export const db = {
       sessions?: Session[];
       journal?: JournalEntry[];
       body?: unknown;
-      settings?: { restSeconds?: number; heightCm?: number; bodyGoals?: BodyGoals };
+      settings?: {
+        restSeconds?: number;
+        restExerciseSeconds?: number;
+        weightUnit?: string;
+        heightCm?: number;
+        bodyGoals?: BodyGoals;
+      };
     };
     if (!d || d.app !== "GYMLOG" || !Array.isArray(d.sessions) || !Array.isArray(d.journal)) {
       throw new Error("Not a valid GYMLOG backup file");
@@ -180,6 +201,10 @@ export const db = {
       d.journal?.forEach((x) => js.put(x));
       if (typeof d.settings?.restSeconds === "number")
         t.objectStore("kv").put(d.settings.restSeconds, "restSeconds");
+      if (typeof d.settings?.restExerciseSeconds === "number")
+        t.objectStore("kv").put(d.settings.restExerciseSeconds, "restExerciseSeconds");
+      if (d.settings?.weightUnit === "kg" || d.settings?.weightUnit === "lbs")
+        t.objectStore("kv").put(d.settings.weightUnit, "weightUnit");
       t.oncomplete = () => resolve();
       t.onerror = () => reject(t.error);
     });
@@ -190,15 +215,22 @@ export const db = {
 
 export const uid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
-export const setVolume = (s: SetLog) =>
-  s.done &&
-  s.weight != null &&
-  s.reps != null &&
-  Number.isFinite(s.weight) &&
-  Number.isFinite(s.reps) &&
-  s.weight >= 0 &&
-  s.reps >= 0
-    ? s.weight * s.reps
+export const LBS_TO_KG = 0.453592;
+/** Numeric weight normalized to kg using the per-set unit snapshot. Null for text entries. */
+export const setWeightKg = (s: SetLog): number | null =>
+  s.weight != null && Number.isFinite(s.weight) && s.weight >= 0
+    ? s.weight * (s.unit === "lbs" ? LBS_TO_KG : 1)
+    : null;
+export const setVolume = (s: SetLog) => {
+  const kg = setWeightKg(s);
+  return s.done && kg != null && s.reps != null && Number.isFinite(s.reps) && s.reps >= 0
+    ? kg * s.reps
     : 0;
+};
+/** Human-readable weight snapshot: raw text ("Lvl 12") or number + stored unit. */
+export const formatWeight = (s: SetLog): string => {
+  if (s.weight == null) return s.weightText ?? "–";
+  return `${s.weightText ?? s.weight}${s.unit === "lbs" ? " lbs" : ""}`;
+};
 export const sessionVolume = (s: Session) =>
   s.exercises.reduce((a, e) => a + e.sets.reduce((b, x) => b + setVolume(x), 0), 0);

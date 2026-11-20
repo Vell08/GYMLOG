@@ -4,7 +4,7 @@ import { ChevronDown, Trash2 } from "lucide-react";
 import { PageHeader, Panel } from "@/components/BottomNav";
 import { useSessions } from "@/hooks/use-gymlog";
 import { Button } from "@/components/ui/button";
-import { db, sessionVolume, type SetLog } from "@/lib/db";
+import { db, formatWeight, sessionVolume, setWeightKg, type SetLog } from "@/lib/db";
 import { epley1RM } from "@/lib/workout";
 
 export const Route = createFileRoute("/history")({
@@ -64,7 +64,7 @@ function HistoryPage() {
                   {s.exercises.map((e, i) => {
                     const doneSets = e.sets.filter((x) => x.done);
                     const best1RM = doneSets.reduce<number | null>((best, x) => {
-                      const est = epley1RM(x.weight, x.reps);
+                      const est = epley1RM(setWeightKg(x), x.reps);
                       return est != null && (best == null || est > best) ? est : best;
                     }, null);
                     return (
@@ -81,7 +81,7 @@ function HistoryPage() {
                           {doneSets
                             .map(
                               (x: SetLog) =>
-                                `${x.weight ?? "–"}kg×${x.reps ?? "–"}${x.rir != null ? ` @${x.rir}` : ""}`,
+                                `${formatWeight(x)}×${x.reps ?? "–"}${x.rir != null ? ` @${x.rir}` : ""}`,
                             )
                             .join("  ") || "not performed"}
                         </p>

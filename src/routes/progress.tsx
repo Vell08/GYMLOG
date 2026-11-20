@@ -3,10 +3,10 @@ import { useMemo, useState } from "react";
 import { format } from "date-fns";
 import { PageHeader, Panel } from "@/components/BottomNav";
 import { useSessions } from "@/hooks/use-gymlog";
-import { setVolume } from "@/lib/db";
+import { setVolume, setWeightKg } from "@/lib/db";
 
 import { Button } from "@/components/ui/button";
-import { weeklyVolumes } from "@/lib/workout";
+import { periodVolumes, type VolumePeriod } from "@/lib/workout";
 
 export const Route = createFileRoute("/progress")({
   head: () => ({
@@ -14,45 +14,73 @@ export const Route = createFileRoute("/progress")({
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { title: "GYMLOG — Progress" },
-      { name: "description", content: "Weekly volume, exercise progression and personal records." },
+      { name: "description", content: "Volume, exercise progression and personal records." },
       { property: "og:title", content: "GYMLOG — Progress" },
       {
         property: "og:description",
-        content: "Weekly volume, exercise progression and personal records.",
+        content: "Volume, exercise progression and personal records.",
       },
     ],
   }),
   component: ProgressPage,
 });
 
+const PERIODS: { id: VolumePeriod; label: string }[] = [
+  { id: "session", label: "Session" },
+  { id: "weekly", label: "Weekly" },
+  { id: "monthly", label: "Monthly" },
+  { id: "yearly", label: "Yearly" },
+  { id: "all", label: "All Time" },
+];
+
+const periodLabel = (t: number, period: VolumePeriod) =>
+  period === "monthly"
+    ? format(t, "MMM yyyy")
+    : period === "yearly"
+      ? format(t, "yyyy")
+      : period === "all"
+        ? "All Time"
+        : format(t, "d MMM");
+
+const formatVol = (v: number) =>
+  v >= 1_000_000
+    ? `${(v / 1_000_000).toFixed(1)}M kg`
+    : v >= 1000
+      ? `${(v / 1000).toFixed(1)}k kg`
+      : `${Math.round(v)} kg`;
+
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
 function ProgressPage() {
   const { data, ready } = useSessions();
+  const [period, setPeriod] = useState<VolumePeriod>("weekly");
   const done = useMemo(
     () => data.filter((s) => s.finishedAt).sort((a, b) => a.startedAt - b.startedAt),
     [data],
   );
 
-  const weeks = useMemo(() => weeklyVolumes(done), [done]);
-  const maxW = Math.max(1, ...weeks.map((w) => w[1]));
+  const buckets = useMemo(() => periodVolumes(done, period), [done, period]);
+  const maxV = Math.max(1, ...buckets.map((b) => b.v));
 
   const perExercise = useMemo(() => {
     const m = new Map<string, { date: number; top: number; reps: number; vol: number }[]>();
     for (const s of done)
       for (const e of s.exercises) {
-        const sets = e.sets.filter((x) => x.done && x.weight != null && x.reps);
-        if (!sets.length) continue;
-        const top = sets.reduce((a, b) =>
-          (b.weight ?? 0) > (a.weight ?? 0) ||
-          (b.weight === a.weight && (b.reps ?? 0) > (a.reps ?? 0))
-            ? b
-            : a,
+        const doneSets = e.sets.filter((x) => x.done);
+        // top set by normalized kg — text entries ("Lvl 12") and incomplete rows are skipped
+        const scored = doneSets
+          .map((x) => ({ x, kg: setWeightKg(x) }))
+          .filter((r) => r.kg != null && r.x.reps != null && r.x.reps > 0);
+        if (!scored.length) continue;
+        const best = scored.reduce((a, b) =>
+          (b.kg ?? 0) > (a.kg ?? 0) || (b.kg === a.kg && (b.x.reps ?? 0) > (a.x.reps ?? 0)) ? b : a,
         );
         const arr = m.get(e.name) ?? [];
         arr.push({
           date: s.startedAt,
-          top: top.weight ?? 0,
-          reps: top.reps ?? 0,
-          vol: sets.reduce((a, x) => a + setVolume(x), 0),
+          top: round1(best.kg ?? 0),
+          reps: best.x.reps ?? 0,
+          vol: doneSets.reduce((a, x) => a + setVolume(x), 0),
         });
         m.set(e.name, arr);
       }
@@ -82,23 +110,49 @@ function ProgressPage() {
       </Button>
 
       <Panel>
-        <p className="eyebrow">Total volume per week (kg)</p>
-        <div className="mt-4 flex h-36 items-end gap-2">
-          {weeks.map(([w, v]) => (
-            <div key={w} className="flex h-full min-w-0 flex-1 flex-col items-center gap-1">
-              <span className="num text-[10px] text-muted-foreground">
-                {v >= 1000 ? `${(v / 1000).toFixed(1)}k` : v}
-              </span>
-              <div className="flex min-h-0 w-full flex-1 items-end">
-                <div
-                  aria-label={`${format(w, "d/M")}: ${v} kg`}
-                  className="w-full rounded-t bg-primary"
-                  style={{ height: `${(v / maxW) * 100}%`, minHeight: v > 0 ? 2 : 0 }}
-                />
-              </div>
-              <span className="num text-[10px] text-muted-foreground">{format(w, "d/M")}</span>
-            </div>
+        <p className="eyebrow">Total volume ({period === "all" ? "all time" : period})</p>
+        <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1">
+          {PERIODS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => setPeriod(p.id)}
+              className={`h-8 shrink-0 rounded-full border px-3 text-xs font-semibold transition ${
+                period === p.id
+                  ? "border-[#a3e635] bg-[#a3e635]/15 text-[#a3e635]"
+                  : "border-white/10 bg-white/5 text-zinc-400 hover:border-white/25"
+              }`}
+            >
+              {p.label}
+            </button>
           ))}
+        </div>
+        <div className="mt-4 flex h-36 items-end gap-2">
+          {buckets.map((b) => {
+            const label = periodLabel(b.t, period);
+            return (
+              <div
+                key={b.t}
+                className="flex h-full min-w-0 flex-1 flex-col items-center gap-1"
+                title={`${label}: ${b.v.toLocaleString()} kg`}
+              >
+                <span className="num text-[10px] text-muted-foreground">{formatVol(b.v)}</span>
+                <div className="flex min-h-0 w-full flex-1 items-end">
+                  <div
+                    aria-label={`${label}: ${b.v} kg`}
+                    className="w-full rounded-t bg-primary"
+                    style={{
+                      height: `${(b.v / maxV) * 100}%`,
+                      minHeight: b.v > 0 ? 2 : 0,
+                    }}
+                  />
+                </div>
+                <span className="num max-w-full truncate text-[10px] text-muted-foreground">
+                  {label}
+                </span>
+              </div>
+            );
+          })}
         </div>
       </Panel>
 
@@ -117,7 +171,7 @@ function ProgressPage() {
                 <span>
                   top {r.top}kg × {r.reps}
                 </span>
-                <span className="text-muted-foreground">{r.vol} kg</span>
+                <span className="text-muted-foreground">{Math.round(r.vol)} kg</span>
               </li>
             ))}
           </ul>

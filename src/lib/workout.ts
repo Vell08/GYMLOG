@@ -1,4 +1,4 @@
-import { startOfWeek } from "date-fns";
+import { startOfDay, startOfMonth, startOfWeek, startOfYear } from "date-fns";
 import { uid, sessionVolume, type Session, type SetLog } from "./db";
 import type { CustomDay } from "./routines";
 
@@ -48,6 +48,33 @@ export function weeklyVolumes(sessions: Session[]) {
     weeks.set(week, (weeks.get(week) ?? 0) + sessionVolume(session));
   }
   return [...weeks.entries()].sort((a, b) => a[0] - b[0]).slice(-8);
+}
+export type VolumePeriod = "session" | "weekly" | "monthly" | "yearly" | "all";
+/** Total kg volume per period bucket, sorted ascending by bucket start. */
+export function periodVolumes(
+  sessions: Session[],
+  period: VolumePeriod,
+): { t: number; v: number }[] {
+  const bucketOf = (ts: number) =>
+    period === "session"
+      ? startOfDay(ts).getTime()
+      : period === "weekly"
+        ? startOfWeek(ts, { weekStartsOn: 1 }).getTime()
+        : period === "monthly"
+          ? startOfMonth(ts).getTime()
+          : period === "yearly"
+            ? startOfYear(ts).getTime()
+            : 0;
+  const map = new Map<number, number>();
+  for (const s of sessions) {
+    if (s.finishedAt === null) continue;
+    const k = bucketOf(s.startedAt);
+    map.set(k, (map.get(k) ?? 0) + sessionVolume(s));
+  }
+  const all = [...map.entries()].sort((a, b) => a[0] - b[0]).map(([t, v]) => ({ t, v }));
+  if (period === "all") return all.slice(-1);
+  if (period === "yearly") return all;
+  return all.slice(-12);
 }
 export function remainingSeconds(endAt: number, now: number) {
   return Math.max(0, Math.ceil((endAt - now) / 1000));

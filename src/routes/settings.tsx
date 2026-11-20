@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { PageHeader, Panel } from "@/components/BottomNav";
 import { Button } from "@/components/ui/button";
-import { useRestSeconds } from "@/hooks/use-gymlog";
+import { useRestExerciseSeconds, useRestSeconds, useWeightUnit } from "@/hooks/use-gymlog";
 import { db } from "@/lib/db";
 
 export const Route = createFileRoute("/settings")({
@@ -21,6 +21,8 @@ export const Route = createFileRoute("/settings")({
 
 function SettingsPage() {
   const { data: rest } = useRestSeconds();
+  const { data: restExercise } = useRestExerciseSeconds();
+  const { data: unit } = useWeightUnit();
   const fileRef = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState("");
 
@@ -51,7 +53,7 @@ function SettingsPage() {
       <PageHeader eyebrow="Settings" title="Settings" />
       <Panel>
         <div className="flex justify-between">
-          <span className="eyebrow">Default rest timer</span>
+          <span className="eyebrow">Rest between sets</span>
           <span className="num font-bold text-primary">{rest}s</span>
         </div>
         <input
@@ -63,6 +65,39 @@ function SettingsPage() {
           onChange={(e) => db.setKV("restSeconds", Number(e.target.value))}
           className="mt-3 h-8 w-full accent-primary"
         />
+      </Panel>
+      <Panel>
+        <div className="flex justify-between">
+          <span className="eyebrow">Rest between exercises</span>
+          <span className="num font-bold text-primary">{restExercise}s</span>
+        </div>
+        <input
+          type="range"
+          min={60}
+          max={600}
+          step={30}
+          value={restExercise}
+          onChange={(e) => db.setKV("restExerciseSeconds", Number(e.target.value))}
+          className="mt-3 h-8 w-full accent-primary"
+        />
+      </Panel>
+      <Panel>
+        <p className="eyebrow">Weight unit</p>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          {(["kg", "lbs"] as const).map((u) => (
+            <Button
+              key={u}
+              variant={unit === u ? "default" : "secondary"}
+              className="h-11 font-bold uppercase"
+              onClick={() => db.setKV("weightUnit", u)}
+            >
+              {u}
+            </Button>
+          ))}
+        </div>
+        <p className="mt-2 text-xs text-muted-foreground">
+          Weights are saved with their unit, so old history never changes when you switch.
+        </p>
       </Panel>
       <Panel className="space-y-3">
         <p className="eyebrow">Backup</p>

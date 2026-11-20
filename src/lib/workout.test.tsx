@@ -110,12 +110,19 @@ describe("Workout persistence and volume", () => {
     await waitFor(async () => {
       const saved = (await db.allSessions()).find((s) => s.id === session.id);
       expect(saved?.exercises[0]?.sets).toHaveLength(5);
-      expect(saved?.exercises[0]?.sets[0]).toEqual({ weight: 50, reps: 8, rir: null, done: true });
+      expect(saved?.exercises[0]?.sets[0]).toEqual({
+        weight: 50,
+        weightText: "50",
+        unit: "kg",
+        reps: 8,
+        rir: null,
+        done: true,
+      });
     });
     cleanup();
     render(<Component />);
     await screen.findByRole("timer");
-    expect(screen.getAllByLabelText("Set 1 weight")[0]).toHaveValue(50);
+    expect(screen.getAllByLabelText("Set 1 weight")[0]).toHaveValue("50");
     expect(screen.getAllByLabelText("Set 1 reps")[0]).toHaveValue(8);
     expect(screen.getAllByLabelText("Mark set 1 not done")).toHaveLength(1);
     await db.deleteSession(session.id);

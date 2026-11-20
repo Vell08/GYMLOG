@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Minus, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { remainingSeconds } from "@/lib/workout";
+import { playBeep } from "@/lib/beep";
 
 function stopVibration() {
   if ("vibrate" in navigator) navigator.vibrate?.(0);
@@ -93,6 +94,7 @@ export function RestTimer({
   useEffect(() => {
     if (finished) {
       releaseLock();
+      playBeep();
       if ("vibrate" in navigator) navigator.vibrate?.([200, 100, 200]);
       try {
         if (typeof Notification !== "undefined" && Notification.permission === "granted") {

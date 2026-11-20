@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Check, Dumbbell, Plus, Repeat, Trash2, X } from "lucide-react";
+import { Check, Dumbbell, Plus, Repeat, Timer, Trash2, X } from "lucide-react";
 import { PageHeader } from "@/components/BottomNav";
 import { ExercisePicker, type ExerciseConfig } from "@/components/ExercisePicker";
 import { RestTimer } from "@/components/RestTimer";
@@ -15,15 +15,22 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { db, type ExerciseLog, type Session, type SetLog } from "@/lib/db";
+import { db, formatWeight, type ExerciseLog, type Session, type SetLog } from "@/lib/db";
 import { useExerciseGif, type Exercise } from "@/lib/exercises";
-import { useRestSeconds } from "@/hooks/use-gymlog";
+import {
+  useRestExerciseSeconds,
+  useRestSeconds,
+  useWeightUnit,
+  type WeightUnit,
+} from "@/hooks/use-gymlog";
 import { emptySet, updateSessionSet } from "@/lib/workout";
 
 export function ActiveWorkout({ session, history }: { session: Session; history: Session[] }) {
   const navigate = useNavigate();
   const gifFor = useExerciseGif();
   const { data: restSeconds } = useRestSeconds();
+  const { data: restExerciseSeconds } = useRestExerciseSeconds();
+  const { data: weightUnit } = useWeightUnit();
   const [current, setCurrent] = useState(session);
   const latest = useRef(session);
   const [saveError, setSaveError] = useState("");
@@ -105,6 +112,13 @@ export function ActiveWorkout({ session, history }: { session: Session; history:
       ),
     });
   };
+  const startExerciseRest = () => {
+    const s = restExerciseSeconds;
+    void persist({
+      ...latest.current,
+      restTimer: { endAt: Date.now() + s * 1000, seconds: s },
+    });
+  };
 
   const doneSets = current.exercises.reduce((a, e) => a + e.sets.filter((s) => s.done).length, 0);
   const totalSets = current.exercises.reduce((a, e) => a + e.sets.length, 0);
@@ -137,34 +151,31 @@ export function ActiveWorkout({ session, history }: { session: Session; history:
             >
               <X className="h-4 w-4" />
             </Button>
-            <div className="flex items-center gap-5 pr-10">
+            <div className="flex flex-col items-center px-6 pt-1 text-center">
               <ExerciseIcon large src={gifFor(ex.name, ex.exerciseId)} />
-              <div className="min-w-0 flex-1">
-                <h3 className="truncate text-2xl font-extrabold text-white">
-                  {toTitleCase(ex.name)}
-                </h3>
-                <p className="num mt-1 text-sm text-zinc-400">{ex.planned}</p>
-                <p className="num mt-1 truncate text-xs text-zinc-500">
-                  Last:{" "}
-                  {prev
-                    ? prev.map((s) => `${s.weight ?? "–"}×${s.reps ?? "–"}`).join("  ")
-                    : "no previous data"}
-                </p>
-                {ex.alt && (
-                  <Button
-                    variant="outline"
-                    onClick={() => swap(ei)}
-                    className="mt-2 flex h-8 items-center gap-1 rounded-md border px-2 text-xs text-muted-foreground"
-                  >
-                    <Repeat className="h-3.5 w-3.5" /> or {ex.alt.replace(" Machine", "")}
-                  </Button>
-                )}
-              </div>
+              <h3 className="mt-4 whitespace-normal break-words text-xl font-bold text-white">
+                {toTitleCase(ex.name)}
+              </h3>
+              <p className="num mt-1 text-xs text-zinc-500">
+                Last:{" "}
+                {prev
+                  ? prev.map((s) => `${formatWeight(s)}×${s.reps ?? "–"}`).join("  ")
+                  : "no previous data"}
+              </p>
+              {ex.alt && (
+                <Button
+                  variant="outline"
+                  onClick={() => swap(ei)}
+                  className="mt-2 flex h-8 items-center gap-1 rounded-md border px-2 text-xs text-muted-foreground"
+                >
+                  <Repeat className="h-3.5 w-3.5" /> or {ex.alt.replace(" Machine", "")}
+                </Button>
+              )}
             </div>
             <div className="mt-4 border-t border-zinc-800 pt-4">
               <div className="grid grid-cols-[1rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.75fr)_3rem_2.25rem] items-center gap-2">
                 <span />
-                <span className="eyebrow text-center">kg</span>
+                <span className="eyebrow text-center">{weightUnit}</span>
                 <span className="eyebrow text-center">reps</span>
                 <span className="eyebrow text-center">rir</span>
                 <span />
@@ -174,12 +185,16 @@ export function ActiveWorkout({ session, history }: { session: Session; history:
                     key={si}
                     index={si}
                     set={s}
+                    unit={weightUnit}
                     onChange={(p) => updateSet(ei, si, p)}
                     onDelete={() => removeSet(ei, si)}
                   />
                 ))}
               </div>
-              <Button variant="outline" className="mt-4 h-11 w-full" onClick={() => addSet(ei)}>
+              <Button variant="outline" className="mt-3 h-11 w-full" onClick={startExerciseRest}>
+                <Timer /> Rest to Next Exercise · {restExerciseSeconds}s
+              </Button>
+              <Button variant="outline" className="mt-3 h-11 w-full" onClick={() => addSet(ei)}>
                 <Plus /> Add Set
               </Button>
             </div>
@@ -262,11 +277,11 @@ export function ExerciseIcon({
     <span
       className={`relative grid shrink-0 place-items-center overflow-hidden ${
         large
-          ? "h-24 w-24 rounded-2xl border border-zinc-700 bg-zinc-800 text-zinc-400"
+          ? "h-32 w-32 rounded-2xl border border-zinc-700 bg-zinc-800 text-zinc-400"
           : "h-10 w-10 rounded-lg bg-primary/10 text-primary"
       }`}
     >
-      <Dumbbell className={large ? "h-9 w-9" : "h-5 w-5"} aria-hidden="true" />
+      <Dumbbell className={large ? "h-12 w-12" : "h-5 w-5"} aria-hidden="true" />
       {src && (
         <img
           src={src}
@@ -307,26 +322,59 @@ function NumInput({
   );
 }
 
+function WeightInput({
+  set,
+  unit,
+  onChange,
+  label,
+}: {
+  set: SetLog;
+  unit: WeightUnit;
+  onChange: (p: Partial<SetLog>) => void;
+  label: string;
+}) {
+  const raw = set.weightText ?? (set.weight != null ? String(set.weight) : "");
+  return (
+    <input
+      aria-label={label}
+      type="text"
+      inputMode="decimal"
+      value={raw}
+      onChange={(e) => {
+        const t = e.target.value;
+        if (t.trim() === "") {
+          onChange({ weight: null, weightText: null });
+          return;
+        }
+        const n = Number(t);
+        if (Number.isFinite(n)) {
+          onChange({ weight: Math.max(0, n), weightText: t, unit });
+        } else {
+          onChange({ weight: null, weightText: t });
+        }
+      }}
+      className="field num h-14 min-w-0 px-1 text-center text-lg"
+    />
+  );
+}
+
 function SetRow({
   index,
   set,
+  unit,
   onChange,
   onDelete,
 }: {
   index: number;
   set: SetLog;
+  unit: WeightUnit;
   onChange: (p: Partial<SetLog>) => void;
   onDelete: () => void;
 }) {
   return (
     <>
       <span className="num text-sm text-muted-foreground">{index + 1}</span>
-      <NumInput
-        label={`Set ${index + 1} weight`}
-        step="0.5"
-        value={set.weight}
-        onChange={(v) => onChange({ weight: v })}
-      />
+      <WeightInput label={`Set ${index + 1} weight`} set={set} unit={unit} onChange={onChange} />
       <NumInput
         label={`Set ${index + 1} reps`}
         step="1"
