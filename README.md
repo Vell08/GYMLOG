@@ -1,26 +1,34 @@
-# Monday Lift Journal
+# 🏋️‍♂️ GYMLOG
 
-Implement exactly the screenshot and nothing else
+A minimal, offline-first, and highly customizable gym tracker built for serious lifters. 
 
-This project was built with [Lovable](https://lovable.dev).
+Designed with a "Toji-style" aesthetic and programmed to handle real-world gym scenarios (mixed units, machine levels, and hip-safe exercises). 
 
-**Live app**: https://monday-lift-journal.lovable.app
+🌐 **Live Demo:** [(https://gymlog-tracker.vercel.app)](https://gymlog-tracker.vercel.app/)
 
-## Build with Lovable
+---
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/0d5c4b19-31b1-403a-9ce4-1e83c310283f).
+## ✨ Features
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+*   🧠 **Muscle Heatmap Dashboard:** Interactive grid that lights up neon green when you train specific muscle groups during the week.
+*   🏋️ **1,324+ Exercise Library:** Dynamic search and pagination to find exercises with animated GIFs (fetched directly from open-source datasets).
+*   ⏱️ **Dual Rest Timers:** Separate timers for intra-set rest (e.g., 90s) and inter-exercise rest (e.g., 180s). Includes continuous vibration and audio alarms that route to your headphones.
+*   📊 **Advanced Progress Charts:** Filter your total lifting volume by Session, Weekly, Monthly, Yearly, or All Time.
+*   ⚖️ **Smart Weight Input (Snapshot):** Support for KG, LBS, and raw machine levels (e.g., "Lvl 12"). Data is snapshotted, so changing your global unit settings won't corrupt past history.
+*   📴 **100% Offline-Ready (PWA):** Installable directly to your Android/iOS home screen. Your workout logs are saved locally in IndexedDB/LocalStorage.
+*   📝 **Body Journal:** Track pain levels, injuries, and notes to ensure safe recovery.
+*   💾 **Backup & Restore:** Export your entire workout history as a JSON file for safe keeping.
 
-## Development
+---
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+## 🛠️ Tech Stack
 
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
-```
+*   **Framework:** React.js + Vite
+*   **Language:** TypeScript (TSX)
+*   **Styling:** Tailwind CSS & Lucide React (Icons)
+*   **State/Storage:** LocalStorage & IndexedDB (Zero backend required)
+*   **PWA:** Vite PWA / Workbox
+*   **Data Parsing:** Papaparse
+*   **Deployment:** Vercel
+
+---
